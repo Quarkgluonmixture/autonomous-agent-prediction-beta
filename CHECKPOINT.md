@@ -45,7 +45,7 @@ cd /Users/jamie/Documents/Promptfoo/autonomous-agent-prediction-beta
 
 ## 光标（下一步）
 
-1. **配额重置后立刻传 `01_starter/submission.zip`**（v6），拿 LB 反馈，对比 0.817。
+1. **配额重置后立刻传 `01_starter/submission.zip`**（v6），拿 LB 反馈，对比 0.817。**已挂后台自动重试循环**（每 30min 试一次，配额恢复即传，~15h 上限）；若 session 中断循环会断，届时手动 `kaggle competitions submit -c autonomous-agent-prediction-beta -f submissions/01_starter/submission.zip -m "v6..."`。传成功后挂评分 monitor 看分。
 2. ⚠ **传 v6 前先别再堆离线建模增益**：16 可见集是有限样本，已连续优化 3 轮（v4 LightGBM+NaN / v6 CatBoost），继续抠有过拟合可见集风险。**v6 的 +0.0072 需 LB 反馈验证迁移率**（可见集增益→隐藏集增益）再决定下一步方向。
 3. 传 v6 前可做的（不占配额、非过拟合）：多数据集 e2e 质量保证（train_02/12 等，确认 v6 agent 端到端可靠 + 纪律行为跨数据集稳定）。
 4. 每次只攒"有把握的合版"再传，别浪费 ≈2/天 的配额。
