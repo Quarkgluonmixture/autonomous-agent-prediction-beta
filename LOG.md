@@ -1,5 +1,12 @@
 # LOG（历史，只增不改）
 
+## 2026-07-13（session 2 续 2，Claude — 首次 Kaggle 提交）
+
+- 上传 `02_deepseek/submission.zip` → **SubmissionStatus.ERROR**。网页日志（用户提供）：`litellm.RateLimitError … The model is currently experiencing heavy load … Retried 100 times` —— **Kaggle beta 后端的 deepseek-v3.2 容量过载**，非我们包的问题（本地 e2e 同包全绿）。
+- 教训：**正式提交的模型选择=基建可靠性问题**。gemini 系（Google 自家、官方 demo 默认）容量最稳 → 提交主力改用 `01_starter`（gemini-3.5-flash），deepseek 变体降级为本地测试/备份。
+- A/B 诊断：`01_starter`（逻辑同、仅模型不同）已上传，等待评分。
+- **gemini 版 COMPLETE：public 0.817，官方排名 35/120**（首次有效提交，前 30%）。A/B 结论坐实：deepseek=后端容量问题，包本身没问题。榜首 0.830，前 20 名 0.819–0.830；**0.817 上挤了 11 支队**——疑似官方 demo agent 的天然分数带，要出头必须超越 demo 级别的建模（feature engineering / 更强模型 / agent 迭代策略）。
+
 ## 2026-07-13（session 2 续，Claude — key 接入 + 首次 e2e）
 
 - 用户提供 DEEPSEEK_API_KEY（`deepseek-chat` 现指向 **deepseek-v4-flash**）。搭 `scripts/model_proxy_shim.py`（FastAPI，catalog 模型名→DeepSeek API，流式/工具调用/usage 均透传，响应 model 名改写回请求 slug 以驱动预算计价）。venv 需补 `orjson`（LiteLLM OpenAI 路径）。

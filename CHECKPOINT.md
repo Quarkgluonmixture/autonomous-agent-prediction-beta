@@ -36,11 +36,17 @@ cd /Users/jamie/Documents/Promptfoo/autonomous-agent-prediction-beta
   --submission-dir submissions/01_starter/agent --dataset train_01  # 端到端（需 LLM key）
 ```
 
+## Kaggle 榜单状态（2026-07-13）
+
+- **public 0.817，官方排名 35/120**（`01_starter` gemini-3.5-flash 版，首次有效提交）。
+- ⚠ **提交只能用 gemini 系模型**：deepseek-v3.2 在官方 proxy 过载（RateLimitError×100 → 整包 ERROR）；deepseek 只做本地测试大脑（shim）。
+- 榜首 0.830；**0.817 分数带挤了 11 队 ≈ 官方 demo agent 水平**——差异化必须靠超越 demo 的建模。
+
 ## 光标（下一步）
 
-1. 多数据集 e2e 可靠性：在 train_02/10/12/15 等代表性数据集跑 e2e，对比离线 v3 policy 分数，观察失败模式与提交纪律。
-2. 上传 Kaggle 首个 LB 分（`submissions/02_deepseek/submission.zip` 已就绪——先问用户）。
-3. 之后按证据迭代 prompt/策略（提交次数纪律、feature engineering 引导等）。
+1. 拉开 0.817→0.83 的差距：feature engineering skill（交互项/目标编码）、LightGBM/XGBoost 调参对（官方镜像有这些库）、agent 迭代策略引导——每个改动先离线 sweep 验证，再本地 e2e，最后上传。
+2. 多数据集 e2e 可靠性：train_02/10/12/15 对比离线 v3 policy，观察失败模式与提交纪律。
+3. 注意每日提交配额，改动攒成有把握的版本再上传。
 
 ## e2e 已验证（2026-07-13）
 
