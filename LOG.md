@@ -14,6 +14,14 @@
 - 写 `engineer_features.py`（数值矫正+缺失指示+fold-safe 目标编码）。train_13 A/B：**目标编码 CV 虚高（+0.055）而 private 基本不动**——te 的 OOF 折叠与下游 CV 折叠不一致 → 轻微泄漏。te 不进主管线（提高默认门槛到 25+ 基数，SKILL.md 写明 CV 偏置警告），只把无标签的缺失指示列并入 train_baselines（`add_indicator=True`）= v5，sweep 验证中。
 - **v5 被 sweep 否决**：−0.0008 均值，1 涨 5 跌（train_05 −0.0098、train_09 −0.0054，小样本受害）——梯度提升已原生看 NaN，指示列对 ET/logistic 是噪声维度。已回滚，**定版 v4**（sweep 结果存 `sweep_v5_rejected/`）。agent 单数据集的 CV 结论（+0.012）不可直接采信=再次验证 sweep-first 纪律。两条实测警告（缺失指示无益、目标编码 CV 虚高）写进 system.md。
 
+## 2026-07-13（session 2 续 4，Claude — agent 行为纪律修正）
+
+- **train_05 e2e（v4 包）暴露 public 过拟合**：agent final private **0.6888 < 离线 v4 policy 0.6913**（差距大半在小样本噪声内，但行为确实错）。trace 铁证：agent 明说"tuned models have good CV but **lower public scores** → original blend still best"——**CV 与 public 冲突时它信 public**，用 27 次提交在 public 上做超参搜索；自己 CV 发现缺失指示 +0.011 却因 public 没涨而放弃。private 最优 sub_20(0.6932) 按任何合理策略都选不中（CV 非最高、public 第 4）→ 不宜夸大"输给基线"。
+- **修 system.md（行为纪律，非建模）**：public=有限噪声样本非验证集，冲突时信 CV（小样本尤甚）；最终两选严格按 CV 不得换成 public 高的；提交非搜索工具，目标 <10 次；基线+CV 选择=强基准，仅 CV（非 public）证明的增益才偏离。改动是通用正确的 Kaggle 原则，不伤好数据集（train_01/13 本无 public-overfit）。
+- 跑 train_05 e2e v2 验证行为（提交数应大降、按 CV 选）。
+- **v2 结果=纪律改动生效**：提交数 27→**10**，final private 0.6888→**0.6910**（追平离线基线 0.6913，此前低 0.0025），选择损失 0.0044→**0.0003**。提交数骤降是确定性行为信号（非噪声）。
+- **v4+纪律 上传受阻 400 Bad Request**：当日已 2 次提交（deepseek ERROR + gemini 0.817），第 3 次被拒 → 疑似**每日提交配额用尽**（agent 比赛评测昂贵，ERROR 也计数）。v4 包已 validator 通过 + e2e 全绿，等 UTC 配额重置再传。git 已存 v4+纪律，随时可传。
+
 ## 2026-07-13（session 2 续，Claude — key 接入 + 首次 e2e）
 
 - 用户提供 DEEPSEEK_API_KEY（`deepseek-chat` 现指向 **deepseek-v4-flash**）。搭 `scripts/model_proxy_shim.py`（FastAPI，catalog 模型名→DeepSeek API，流式/工具调用/usage 均透传，响应 model 名改写回请求 slug 以驱动预算计价）。venv 需补 `orjson`（LiteLLM OpenAI 路径）。

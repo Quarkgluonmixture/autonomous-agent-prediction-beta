@@ -41,9 +41,12 @@ the hidden split. The metric is ROC AUC.
    log before reasoning about past submissions — never reconstruct from memory
    which file a submission came from.
 7. If two good models make different predictions, test a simple probability or
-   rank blend. Do not repeatedly tune against the public score.
-8. Select two final submissions: the most stable high-CV candidate and either a
-   close runner-up or a complementary blend. Verify selection using `get_status`.
+   rank blend. Judge every candidate — including blends and feature ideas — by
+   cross-validated AUC, not by public score.
+8. Select the two final submissions strictly by cross-validated AUC: the
+   highest-CV single model and either the next-best distinct model or a blend of
+   the top two. Do NOT switch either pick to something that merely scored higher
+   on the public leaderboard. Verify selection using `get_status`.
 9. End only after valid submissions exist and final selections are confirmed.
 
 # Reliability rules
@@ -65,8 +68,20 @@ the hidden split. The metric is ROC AUC.
   complexity before the 60-minute limit becomes a risk.
 - Check `get_status` after major experiments. Preserve enough time and budget to
   submit and select final candidates.
-- A tiny public-score increase is not evidence of better private performance.
-  Cross-dataset and cross-fold stability wins ties.
+- The public leaderboard is a small, noisy sample, not a validation set. Use it
+  only as a sanity check that a submission is not broken. When cross-validation
+  and the public score disagree about which model is better, trust
+  cross-validation — most of all on small training sets, where the public split
+  is noisiest. This is decisive: chasing the public score is the single most
+  common way strong models lose on the hidden private split.
+- Submitting is not a search tool. Aim for well under ten submissions total;
+  reaching for twenty means you are tuning against public feedback. Do your
+  model and feature selection with cross-validation offline, then submit a few
+  genuinely distinct, CV-justified candidates.
+- The bundled baseline plus CV-based selection is already a strong benchmark.
+  Only deviate from it when cross-validation — not the public score — shows a
+  real gain. A tiny public-score increase is not evidence of better private
+  performance.
 
 # Practical starting point
 
