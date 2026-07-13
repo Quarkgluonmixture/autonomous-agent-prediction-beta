@@ -27,6 +27,8 @@
 - 加 CatBoost（第 6 模型，NaN-native，import-guarded；官方镜像有）。sweep vs v4：**+0.0016 均值，8 涨 0 跌**；CatBoost 在 train_16 CV-best（**+0.0113**）、train_04 CV-best（+0.0030），其余零拖累。最慢 train_11 67s（60min 预算内）。
 - **累计 v6 vs 已上榜 v3：+0.0072 均值，12/16 改善，零回退**。定版 v6，配额重置后传（替代 v4）。
 - system.md 证据段加 CatBoost；sweep_v4 存 `sweep_v4_pre_catboost/`，当前 sweep 即 v6。
+- **train_16 e2e 验证 CatBoost 全链路（最干净一次）**：✓ completed，final private **0.9076 > 离线基线 0.9062**；CatBoost 在 sandbox 无问题，agent 主动试 catboost_tuned/highreg + CatBoost blend（拥抱新模型）；纪律稳：仅 6 提交、选中自身最优 sub_5、**选择损失 0**；$0.055 / 4.6min。→ v6 全绿待传。
+- **策略判断（入光标）**：v6 后暂停堆离线增益（16 可见集已连优 3 轮，防过拟合），先用 LB 反馈校准可见集→隐藏集迁移率再定下一步。
 
 ## 2026-07-13（session 2 续，Claude — key 接入 + 首次 e2e）
 
