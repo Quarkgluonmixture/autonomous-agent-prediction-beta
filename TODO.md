@@ -1,11 +1,8 @@
 # TODO（只放未来工作；做完即删，历史见 LOG.md）
 
-## 阻塞中
-- [ ] **LLM key 方案（用户决策）**：Gemini API key（免费档即可起步，agent 模型 gemini-3.5-flash 直连）或 OpenRouter 兼容 proxy（全 catalog 可用）。定了之后写入 `competition_data/.env`。
-
-## 就绪（key 到位后）
-- [ ] 首次端到端本地 eval：`run_local_eval_nodocker.py --dataset train_01`，记录 AUC/耗时/token 花费/失败模式。
-- [ ] e2e 跑通后在结构不同的数据集上重复：train_13（501 行小样本）、train_12（49k 行大样本）、train_02（最易 0.96）、train_10（HGB 优势最大）。
+## 就绪
+- [ ] 多数据集 e2e：train_02（最易）、train_10（HGB 优势最大）、train_12（49k 大样本）、train_15（501 行小样本）各跑一次，对比离线 v3 policy，记录提交纪律/失败模式（先启 shim：`.venv/bin/python scripts/model_proxy_shim.py &`）。
+- [ ] 汇总 e2e 证据后决定：是否约束提交次数（train_13 用了 21/30 但赚了 +0.021——n=1，别急着调）。
 
 ## 不阻塞
 - [ ] 下一个基线增量候选（每次只动一个）：目标编码高基数类别列；ET/HGB 轻量超参对（按 CV 选）；快速特征交互探测。用 sweep 对比验证不回归。

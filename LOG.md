@@ -10,7 +10,7 @@
   2. **agent 乱扫文件系统**：`find /` 在宿主机耗 436s（占 8.2 分钟的大头；真 Docker 里快但纯浪费）→ system.md 加"只在工作目录内工作"规则；SKILL.md 说明脚本执行机制。
   3. **data_analyst 越权**：自己跑了 RF/LR/GB CV、试 import matplotlib/xgboost/lightgbm（本地缺失报错 3 次）→ prompt 加硬上限（≤8 命令、仅 1 次 LR sanity check、只用 pandas/numpy/sklearn）。同时本地 venv 补装 xgboost/lightgbm/catboost（官方 Kaggle 镜像里有，属本地保真度修复）。
 - 成本计价 $0 问题=shim 未改写响应 model 名，已修（见上）。
-- 验证性 e2e（train_13）发起，检验全部修复。
+- **验证性 e2e（train_13）全绿**：private **0.661513**（离线 v3 policy 仅 0.6408——agent 自主迭代 21 个提交超基线 +0.021，其自身 best private 0.6619，选择损失 0.0004）；run_skill_script 两个脚本一次成功（输出正确落工作目录）、`find /` 零出现、成本计价正常（$0.2219 / 1.26M tokens / 111 LLM 调用 / 86% 缓存命中 / 11.7 分钟）。修复全部确认生效。
 
 ## 2026-07-13（session 2，Claude）
 

@@ -38,9 +38,15 @@ cd /Users/jamie/Documents/Promptfoo/autonomous-agent-prediction-beta
 
 ## 光标（下一步）
 
-1. 等 sweep 结束 → 把 summary 写进 LOG，分析数据集家族/失败模式。
-2. **等用户定 LLM key 方案**（Gemini free key 最简 / OpenRouter proxy 全模型可用）→ 首次端到端跑 train_01。
-3. e2e 通过后：多数据集可靠性 → prompt/策略迭代 → 上传 Kaggle 首个 LB 分。
+1. 多数据集 e2e 可靠性：在 train_02/10/12/15 等代表性数据集跑 e2e，对比离线 v3 policy 分数，观察失败模式与提交纪律。
+2. 上传 Kaggle 首个 LB 分（`submissions/02_deepseek/submission.zip` 已就绪——先问用户）。
+3. 之后按证据迭代 prompt/策略（提交次数纪律、feature engineering 引导等）。
+
+## e2e 已验证（2026-07-13）
+
+- **LLM 方案已落地**：用户 DeepSeek key + `scripts/model_proxy_shim.py`（先启 shim 再跑 eval；`deepseek-chat`=deepseek-v4-flash）。`submissions/02_deepseek/`（deepseek-v3.2）为本地+正式主力变体。
+- train_01：private **0.7127** = 离线 v3 oracle，8.2 分钟，$——（计价修复前）。
+- train_13（全修复后验证）：private **0.6615**，**超离线 v3 policy(0.6408) +0.021**；21 提交选 2（其 best private 0.6619，选择损失仅 0.0004）；run_skill_script 一次成功、零文件系统扫描、成本计价正常（$0.22，1.26M tokens，86% 缓存命中）。
 
 ## 链接
 
