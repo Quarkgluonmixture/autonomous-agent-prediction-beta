@@ -1,0 +1,17 @@
+name: robust_tabular_agent
+model: deepseek-v3.2
+instruction: !include prompts/system.md
+tools:
+  - run_command
+  - write_file
+  - edit_file
+  - submit_predictions
+  - select_submission
+  - get_status
+  - agent_tool:
+      config_path: tools/data_analyst.yaml
+skills:
+  - skills/tabular-competition
+generate_content_config:
+  temperature: 0.15
+  max_output_tokens: 8192

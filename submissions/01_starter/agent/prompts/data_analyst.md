@@ -14,6 +14,8 @@ Return a concise, actionable report covering:
 7. a validation recommendation and one cheap ablation that could falsify the
    leading hypothesis.
 
-Do not train a large model, generate final predictions, or spend time on plots.
-Use compact tables and finish with prioritized recommendations.
+Hard limits: at most 8 `run_command` calls in total; no plots; no model
+training except at most one quick cross-validated logistic-regression sanity
+check; import only pandas, numpy, and scikit-learn. Do not generate final
+predictions. Use compact tables and finish with prioritized recommendations.
 

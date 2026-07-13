@@ -5,10 +5,38 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+
+def resolve_input(path_str: str) -> Path:
+    """Resolve an input path even when run via run_skill_script.
+
+    The ADK skill runner materializes scripts into a throwaway temp dir and
+    chdirs there, so relative data paths break. The original working
+    directory (where train.csv lives) is still on sys.path because the exec
+    wrapper was launched from it — search there as a fallback.
+    """
+    path = Path(path_str)
+    if path.exists() or path.is_absolute():
+        return path
+    for entry in [os.getcwd(), *sys.path]:
+        candidate = Path(entry) / path
+        if candidate.exists():
+            return candidate
+    return path
+
+
+def resolve_output(path_str: str, data_dir: Path) -> Path:
+    """Anchor relative outputs next to the data; the temp cwd gets deleted."""
+    path = Path(path_str)
+    if path.is_absolute():
+        return path
+    return data_dir / path
 
 
 def parse_args() -> argparse.Namespace:
@@ -36,7 +64,7 @@ def resolve_target(
     """
     if explicit:
         return explicit
-    path = Path(target_file)
+    path = resolve_input(target_file)
     if path.is_file():
         return path.read_text(encoding="utf-8").strip()
     train_only = [column for column in train.columns if column not in test.columns]
@@ -61,11 +89,14 @@ def scalar(value):
 
 def main() -> None:
     args = parse_args()
-    train = pd.read_csv(args.train)
-    test = pd.read_csv(args.test)
+    train_path = resolve_input(args.train)
+    data_dir = train_path.resolve().parent
+    train = pd.read_csv(train_path)
+    test = pd.read_csv(resolve_input(args.test))
     sample = None
-    if args.sample and Path(args.sample).is_file():
-        sample = pd.read_csv(args.sample)
+    sample_path = resolve_input(args.sample) if args.sample else None
+    if sample_path is not None and sample_path.is_file():
+        sample = pd.read_csv(sample_path)
     target = resolve_target(args.target, args.target_file, train, test, sample)
     if target not in train.columns:
         raise ValueError(f"Target {target!r} is absent from training columns")
@@ -151,7 +182,9 @@ def main() -> None:
         "largest_absolute_numeric_target_correlations": numeric_correlations,
         "columns": column_profiles,
     }
-    Path(args.output).write_text(json.dumps(profile, indent=2, default=scalar) + "\n", encoding="utf-8")
+    output_path = resolve_output(args.output, data_dir)
+    output_path.write_text(json.dumps(profile, indent=2, default=scalar) + "\n", encoding="utf-8")
+    print(f"Profile written to {output_path}")
     print(json.dumps({key: profile[key] for key in ("train_shape", "test_shape", "target", "feature_count", "numeric_feature_count", "categorical_feature_count", "identifier_like", "high_cardinality_categoricals")}, indent=2))
 
 

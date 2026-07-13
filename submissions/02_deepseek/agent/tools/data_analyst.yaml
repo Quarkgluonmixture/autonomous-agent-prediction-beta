@@ -1,0 +1,11 @@
+name: data_analyst
+description: >-
+  Performs concise, executable EDA for a binary tabular dataset and returns
+  prioritized modeling and validation recommendations.
+model: deepseek-v3.2
+instruction: !include ../prompts/data_analyst.md
+tools:
+  - run_command
+generate_content_config:
+  temperature: 0.1
+  max_output_tokens: 4096

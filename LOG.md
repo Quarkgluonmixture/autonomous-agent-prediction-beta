@@ -1,5 +1,17 @@
 # LOG（历史，只增不改）
 
+## 2026-07-13（session 2 续，Claude — key 接入 + 首次 e2e）
+
+- 用户提供 DEEPSEEK_API_KEY（`deepseek-chat` 现指向 **deepseek-v4-flash**）。搭 `scripts/model_proxy_shim.py`（FastAPI，catalog 模型名→DeepSeek API，流式/工具调用/usage 均透传，响应 model 名改写回请求 slug 以驱动预算计价）。venv 需补 `orjson`（LiteLLM OpenAI 路径）。
+- 建 `submissions/02_deepseek/`（deepseek-v3.2，去 Gemini 专属 thinking_config）；validator PASS。
+- **首次端到端成功（train_01）**：✓ completed，8.2 分钟，33 LLM 调用/285k tokens，4 提交选 2，**FINAL private 0.712736 = 离线 v3 oracle 最优**，且所选 2 个正是 private 最好的 2 个（零选择损失）。
+- Trace 复盘发现三个问题并修复：
+  1. **`run_skill_script` 在官方机制下必挂**：ADK 把 skill 物化到临时目录并 chdir 过去（`skill_toolset.py` `_build_wrapper_code`），相对数据路径 FileNotFound、相对输出随临时目录销毁（官方 demo 的 skill 同样中招）。修复=脚本内 `resolve_input`（cwd→sys.path 兜底，因 `.adk_exec.py` 从工作目录启动）+ `resolve_output`（锚定到数据目录）。已用临时目录模拟器实测两脚本均通过。
+  2. **agent 乱扫文件系统**：`find /` 在宿主机耗 436s（占 8.2 分钟的大头；真 Docker 里快但纯浪费）→ system.md 加"只在工作目录内工作"规则；SKILL.md 说明脚本执行机制。
+  3. **data_analyst 越权**：自己跑了 RF/LR/GB CV、试 import matplotlib/xgboost/lightgbm（本地缺失报错 3 次）→ prompt 加硬上限（≤8 命令、仅 1 次 LR sanity check、只用 pandas/numpy/sklearn）。同时本地 venv 补装 xgboost/lightgbm/catboost（官方 Kaggle 镜像里有，属本地保真度修复）。
+- 成本计价 $0 问题=shim 未改写响应 model 名，已修（见上）。
+- 验证性 e2e（train_13）发起，检验全部修复。
+
 ## 2026-07-13（session 2，Claude）
 
 - **发现并修复 starter 可靠性 bug**：整个 harness 不提供 `target_col.txt`（沙箱只有 train/test/sample_submission 三个 CSV），但 prompts/SKILL/脚本默认引用它 → 真实评测第一次 skill 调用必失败。两个 skill 脚本加 `resolve_target`（--target > target_col.txt 若存在 > train−test 列差集单元素 > sample 列），system.md/SKILL.md/competition-notes 同步改。在只有三文件的模拟目录实测通过；validator 重新 PASS，zip 重打。

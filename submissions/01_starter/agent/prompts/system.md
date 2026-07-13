@@ -45,6 +45,10 @@ the hidden split. The metric is ROC AUC.
 
 # Reliability rules
 
+- Work only inside the session working directory. Never scan the wider
+  filesystem (no `find /`, no listing of system paths) — it wastes minutes and
+  finds nothing useful. Skill scripts are executed via `run_skill_script`, not
+  from disk paths.
 - Match the sample submission exactly: same row count, column names, row order,
   and identifier values. Prediction values must be finite and normally lie in
   `[0, 1]`.

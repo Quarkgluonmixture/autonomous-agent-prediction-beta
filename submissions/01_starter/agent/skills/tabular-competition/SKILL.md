@@ -26,6 +26,13 @@ Both scripts infer the target automatically: explicit `--target` if given,
 else `target_col.txt` if that file exists, else the single column present in
 `train.csv` but not `test.csv`. Pass `--target` only if inference fails.
 
+The skill runner executes scripts from a temporary directory, not from the
+session working directory. The scripts handle this themselves: they locate the
+data files automatically and write all outputs (profile JSON, prediction CSVs,
+CV metrics) next to `train.csv`, i.e. into your working directory. Relative
+paths in the examples above are correct as written — do not search the
+filesystem for the script files or copy them around.
+
 Read `dataset_profile.json`. Pay special attention to target balance,
 identifier-like features, high-cardinality categoricals, missingness, and
 train/test drift.

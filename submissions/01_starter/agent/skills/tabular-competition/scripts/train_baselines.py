@@ -5,10 +5,38 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+
+def resolve_input(path_str: str) -> Path:
+    """Resolve an input path even when run via run_skill_script.
+
+    The ADK skill runner materializes scripts into a throwaway temp dir and
+    chdirs there, so relative data paths break. The original working
+    directory (where train.csv lives) is still on sys.path because the exec
+    wrapper was launched from it — search there as a fallback.
+    """
+    path = Path(path_str)
+    if path.exists() or path.is_absolute():
+        return path
+    for entry in [os.getcwd(), *sys.path]:
+        candidate = Path(entry) / path
+        if candidate.exists():
+            return candidate
+    return path
+
+
+def resolve_output(path_str: str, data_dir: Path) -> Path:
+    """Anchor relative outputs next to the data; the temp cwd gets deleted."""
+    path = Path(path_str)
+    if path.is_absolute():
+        return path
+    return data_dir / path
 from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import ExtraTreesClassifier, HistGradientBoostingClassifier
@@ -46,7 +74,7 @@ def resolve_target(
     """
     if explicit:
         return explicit
-    path = Path(target_file)
+    path = resolve_input(target_file)
     if path.is_file():
         return path.read_text(encoding="utf-8").strip()
     train_only = [column for column in train.columns if column not in test.columns]
@@ -77,12 +105,15 @@ def prediction_column(sample: pd.DataFrame, test: pd.DataFrame, target: str) -> 
 def main() -> None:
     args = parse_args()
     np.random.seed(42)
-    output_dir = Path(args.output_dir)
+
+    train_path = resolve_input(args.train)
+    data_dir = train_path.resolve().parent
+    output_dir = resolve_output(args.output_dir, data_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    train = pd.read_csv(args.train)
-    test = pd.read_csv(args.test)
-    sample = pd.read_csv(args.sample)
+    train = pd.read_csv(train_path)
+    test = pd.read_csv(resolve_input(args.test))
+    sample = pd.read_csv(resolve_input(args.sample))
     target = resolve_target(args.target, args.target_file, train, test, sample)
     if target not in train.columns:
         raise ValueError(f"Target {target!r} is absent from training columns")
