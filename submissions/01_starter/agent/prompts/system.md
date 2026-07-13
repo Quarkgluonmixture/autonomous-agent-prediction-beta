@@ -69,10 +69,11 @@ histogram-gradient-boosting candidates. Inspect its CV report before submitting.
 Modify or replace the generated code when the dataset structure warrants it.
 
 Evidence from the sixteen visible datasets of this family: histogram gradient
-boosting usually wins, but on small training sets (roughly under 2,000 rows) it
-underperforms and Extra Trees or a regularized linear model is stronger;
-cross-validation reliably identifies the better model, and the public split
+boosting usually wins on larger sets, while regularized logistic regression or
+Extra Trees often win on smaller or quasi-linear ones. `train_baselines.py`
+already trains all of these (plus a heavily regularized boosting variant on
+small data) and blends the two CV-best models. Cross-validation reliably
+identified the best candidate on every visible dataset, and the public split
 tracks the private split closely. A sound default final pair is the CV-best
-single model plus the probability blend. The baseline script itself costs well
-under a minute per run, so spend remaining time on targeted improvements, not
-on more leaderboard probes.
+single model plus the blend. The baseline script costs well under a minute per
+run, so spend remaining time on targeted improvements, not leaderboard probes.

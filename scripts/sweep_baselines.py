@@ -46,8 +46,23 @@ def score(solution_path: Path, prediction_path: Path) -> dict[str, float]:
 
 
 def main() -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--only",
+        help="Comma-separated dataset names; results merge into any existing summary.json",
+    )
+    cli = parser.parse_args()
+
     datasets = sorted(d.name for d in DATA.iterdir() if d.name.startswith("train_"))
+    if cli.only:
+        wanted = set(cli.only.split(","))
+        datasets = [d for d in datasets if d in wanted]
     results: dict[str, dict] = {}
+    summary_path = OUT / "summary.json"
+    if cli.only and summary_path.exists():
+        results.update(json.loads(summary_path.read_text()))
     for name in datasets:
         dataset_dir = DATA / name
         out_dir = OUT / name
@@ -91,6 +106,7 @@ def main() -> None:
         )
 
     OUT.mkdir(parents=True, exist_ok=True)
+    results = dict(sorted(results.items()))
     (OUT / "summary.json").write_text(json.dumps(results, indent=2) + "\n")
 
     candidates: list[str] = []

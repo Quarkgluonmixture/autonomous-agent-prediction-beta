@@ -141,26 +141,6 @@ def main() -> None:
         remainder="drop",
     )
 
-    small_train = len(train) < 3000
-    if small_train:
-        hgb = HistGradientBoostingClassifier(
-            learning_rate=0.03,
-            max_iter=1000,
-            max_leaf_nodes=15,
-            min_samples_leaf=30,
-            l2_regularization=10.0,
-            early_stopping=True,
-            validation_fraction=0.15,
-            random_state=42,
-        )
-    else:
-        hgb = HistGradientBoostingClassifier(
-            learning_rate=0.05,
-            max_iter=300,
-            max_leaf_nodes=31,
-            l2_regularization=1.0,
-            random_state=42,
-        )
     models = {
         "extra_trees": ExtraTreesClassifier(
             n_estimators=400,
@@ -170,9 +150,28 @@ def main() -> None:
             n_jobs=-1,
             random_state=42,
         ),
-        "hist_gradient_boosting": hgb,
+        "hist_gradient_boosting": HistGradientBoostingClassifier(
+            learning_rate=0.05,
+            max_iter=300,
+            max_leaf_nodes=31,
+            l2_regularization=1.0,
+            random_state=42,
+        ),
         "logistic": LogisticRegression(C=1.0, max_iter=3000, random_state=42),
     }
+    if len(train) < 3000:
+        # Heavily regularized variant; on small data the default HGB sometimes
+        # collapses and sometimes wins, so train both and let CV decide.
+        models["hist_gradient_boosting_small"] = HistGradientBoostingClassifier(
+            learning_rate=0.03,
+            max_iter=1000,
+            max_leaf_nodes=15,
+            min_samples_leaf=30,
+            l2_regularization=10.0,
+            early_stopping=True,
+            validation_fraction=0.15,
+            random_state=42,
+        )
     folds = StratifiedKFold(n_splits=args.folds, shuffle=True, random_state=42)
     prediction_name = prediction_column(sample, test, target)
     metrics = {"target": target, "prediction_column": prediction_name, "dropped_identifier_like": identifier_like, "models": {}}

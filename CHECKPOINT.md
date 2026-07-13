@@ -19,7 +19,10 @@
 - venv：`.venv/`，官方 requirements + 两个 wheel 已装好（pandas 2.3.3 / sklearn 1.9.0）。
 - `submissions/01_starter/` 通过官方 validator（7 tools 编译成功），`submission.zip` 干净（7 文件）。**尚未上传 Kaggle，尚未跑过端到端 LLM eval。**
 - **starter 的 target_col.txt 依赖已修复**（harness 根本不提供该文件；skill 脚本现在自动推断目标列，详见 LOG 2026-07-13）。
-- **16 数据集 sweep 完成，零失败**（11–40s/数据集）：HGB 赢 12/16，小样本（≲2k 行）ET 赢且 CV 能预警；双最终选「CV-best 单模 + blend」；Public 紧跟 Private。表：`submissions/01_starter/output/sweep/summary.md`，分析：`docs/competition-notes.md`。
+- **16 数据集 sweep 完成，零失败**（5–40s/数据集）。基线已迭代到 v3：ET + HGB + 正则化 logistic +（n<3000 时）强正则 HGB 变体，blend=CV 前二均值 → **较 v1 平均 +0.0056 Private，8 涨 0 跌**；logistic 在 6/16 上 CV 最优（合成数据准线性）。双最终「CV-best 单模 + blend」在全部数据集命中候选最优（oracle gap 0.00007）。表：`submissions/01_starter/output/sweep/summary.md`（v1 存 `sweep_v1/`），分析：`docs/competition-notes.md`。
+- **第二个真实 bug 已修**：SKILL.md 的 `run_skill_script` 示例参数签名错误（真实工具是 `file_path=` + args 为 dict/list，不是 `script_name=` + shell 字符串；官方 demo 也写错了）——已按 ADK `skill_toolset.py` 真实 schema 修正。
+- **e2e 干跑通过**：LocalSandbox + `Evaluation` + `compile_submission` 全链路 OK（工具集含 read_file），只差 LLM key。
+- 本目录已 `git init` 并提交（本地 repo，无 remote）。
 
 ## 操作手册
 

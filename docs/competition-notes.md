@@ -71,21 +71,23 @@ container image, and API credentials are configured.
 ## Full visible-dataset sweep (2026-07-13)
 
 `scripts/sweep_baselines.py` ran the deterministic skill pipeline on all 16
-visible datasets: **zero failures**, 11–40 s per dataset. Full table in
-`submissions/01_starter/output/sweep/summary.md`. Findings:
+visible datasets: **zero failures**, 5–40 s per dataset. Current table:
+`submissions/01_starter/output/sweep/summary.md` (v1 two-model run preserved in
+`output/sweep_v1/`). Findings:
 
-- HGB beats ET on 12/16 (Private). The four exceptions are exactly the small
-  datasets (train_05 n=1060, train_09 n=1110, train_13 n=501, train_03 tie at
-  n=3502): default HGB collapses on small n, and its poor CV correctly warns
-  about it.
-- Choosing the model by CV mean picks the best single candidate on essentially
-  every dataset. The blend beats both components on only 5/16 but is never far
-  behind the winner.
-- Selection policy that covers the max almost everywhere: final #1 = CV-best
-  single model, final #2 = blend.
+- v1 (ET + default HGB): HGB wins 12/16 Private; the exceptions are exactly the
+  small datasets (≲2k rows) where default HGB collapses — and its poor CV
+  correctly warns about it.
+- v2/v3 upgrade (added regularized logistic, a heavily regularized HGB variant
+  trained only when n<3000, and blend = mean of the two CV-best models):
+  **+0.0056 mean Private AUC over v1 policy, improved on 8/16, regressed on 0/16.**
+  Logistic alone is CV-best on 6/16 — this synthetic family has strong
+  quasi-linear structure.
+- Selection policy validated: finals = {CV-best single, blend} achieves the
+  best candidate score on every dataset (mean oracle gap 0.00007).
 - Public AUC tracks Private closely on all 16 (no public-probing trap in this
   family so far).
-- Private AUC range: 0.63 (train_13) – 0.96 (train_02); median ≈ 0.81.
+- Policy Private AUC range: 0.64 (train_13) – 0.96 (train_02); median ≈ 0.81.
 
 ## Main risks
 
