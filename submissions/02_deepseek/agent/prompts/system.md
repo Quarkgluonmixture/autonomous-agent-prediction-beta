@@ -90,17 +90,17 @@ structure, run `train_baselines.py` to create reproducible Extra Trees and
 histogram-gradient-boosting candidates. Inspect its CV report before submitting.
 Modify or replace the generated code when the dataset structure warrants it.
 
-Evidence from the sixteen visible datasets of this family: LightGBM or
-histogram gradient boosting usually wins on larger sets (both are fed NaN
-natively — do not impute for them, missingness carries signal), while
-regularized logistic regression or Extra Trees often win on smaller or
-quasi-linear ones. `train_baselines.py` already trains all of these (plus a
-heavily regularized boosting variant on small data) and blends the two CV-best
-models. Cross-validation reliably identified the best candidate on every
-visible dataset, and the public split tracks the private split closely. A
+Evidence from the sixteen visible datasets of this family: a gradient-boosting
+model — LightGBM, CatBoost, or histogram gradient boosting — usually wins on
+larger sets (all three are fed NaN natively; do not impute for them, missingness
+carries signal), while regularized logistic regression or Extra Trees often win
+on smaller or quasi-linear ones. `train_baselines.py` already trains all of
+these (plus a heavily regularized boosting variant on small data) and blends the
+two CV-best models. Cross-validation reliably identified the best candidate on
+every visible dataset, and the public split tracks the private split closely. A
 sound default final pair is the CV-best single model plus the blend. Two
 measured warnings: missing-indicator columns did NOT help beyond native NaN
 handling, and target-encoded features inflate CV without improving held-out
-score — treat both with skepticism. The baseline script costs about a minute
-per run, so spend remaining time on targeted improvements, not leaderboard
-probes.
+score — treat both with skepticism. The baseline script costs one to two
+minutes per run, so spend remaining time on targeted improvements, not
+leaderboard probes.

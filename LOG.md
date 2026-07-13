@@ -22,6 +22,12 @@
 - **v2 结果=纪律改动生效**：提交数 27→**10**，final private 0.6888→**0.6910**（追平离线基线 0.6913，此前低 0.0025），选择损失 0.0044→**0.0003**。提交数骤降是确定性行为信号（非噪声）。
 - **v4+纪律 上传受阻 400 Bad Request**：当日已 2 次提交（deepseek ERROR + gemini 0.817），第 3 次被拒 → 疑似**每日提交配额用尽**（agent 比赛评测昂贵，ERROR 也计数）。v4 包已 validator 通过 + e2e 全绿，等 UTC 配额重置再传。git 已存 v4+纪律，随时可传。
 
+## 2026-07-13（session 2 续 5，Claude — v6 = +CatBoost）
+
+- 加 CatBoost（第 6 模型，NaN-native，import-guarded；官方镜像有）。sweep vs v4：**+0.0016 均值，8 涨 0 跌**；CatBoost 在 train_16 CV-best（**+0.0113**）、train_04 CV-best（+0.0030），其余零拖累。最慢 train_11 67s（60min 预算内）。
+- **累计 v6 vs 已上榜 v3：+0.0072 均值，12/16 改善，零回退**。定版 v6，配额重置后传（替代 v4）。
+- system.md 证据段加 CatBoost；sweep_v4 存 `sweep_v4_pre_catboost/`，当前 sweep 即 v6。
+
 ## 2026-07-13（session 2 续，Claude — key 接入 + 首次 e2e）
 
 - 用户提供 DEEPSEEK_API_KEY（`deepseek-chat` 现指向 **deepseek-v4-flash**）。搭 `scripts/model_proxy_shim.py`（FastAPI，catalog 模型名→DeepSeek API，流式/工具调用/usage 均透传，响应 model 名改写回请求 slug 以驱动预算计价）。venv 需补 `orjson`（LiteLLM OpenAI 路径）。

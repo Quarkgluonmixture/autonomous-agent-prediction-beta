@@ -41,11 +41,11 @@ cd /Users/jamie/Documents/Promptfoo/autonomous-agent-prediction-beta
 - **已上榜 public 0.817，排名 35/120**（gemini-3.5-flash v3 版）。榜首 0.830；0.817 挤 11 队 ≈ demo 水平。
 - ⚠ **提交只能用 gemini 系**：deepseek-v3.2 在官方 proxy 过载（RateLimitError×100 → ERROR）；deepseek 只做本地测试大脑。
 - ⚠ **每日提交配额 ≈ 2**（推断）：当日 deepseek(ERROR)+gemini(0.817) 两次后，第 3 次 v4 上传 **400 Bad Request**（ERROR 也计数）。等 UTC 午夜重置再传。
-- **v4+纪律 已就绪待传**（`submissions/01_starter/submission.zip`，validator 通过 + e2e 全绿）：LightGBM + 梯度提升原生吃 NaN（离线 +0.0056 vs v3）+ 反 public-overfit 纪律 prompt（train_05 e2e 提交 27→10、追平基线）。**下次配额可用时第一件事就传它。**
+- **v6 已就绪待传**（`submissions/01_starter/submission.zip`，validator 通过）：LightGBM + CatBoost + 梯度提升原生吃 NaN + 反 public-overfit 纪律 prompt。**累计离线 +0.0072 vs 已上榜 v3，12/16 改善零回退**（train_05 e2e 提交 27→10、追平基线）。**下次配额可用时第一件事就传它。**
 
 ## 光标（下一步）
 
-1. **配额重置后立刻传 `01_starter/submission.zip`**（v4+纪律），拿 LB 反馈，对比 0.817。
+1. **配额重置后立刻传 `01_starter/submission.zip`**（v6），拿 LB 反馈，对比 0.817。
 2. 继续攒改进（不占配额）：多数据集 e2e（train_02/10/12/15，验证跨数据集可靠性 + 纪律行为）；下一个建模候选先离线 sweep 验证。
 3. 每次只攒"有把握的合版"再传，别浪费 ≈2/天 的配额。
 

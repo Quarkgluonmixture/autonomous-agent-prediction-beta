@@ -239,6 +239,21 @@ def main() -> None:
         )
     except ImportError:
         pass
+    try:
+        from catboost import CatBoostClassifier
+
+        models["catboost"] = CatBoostClassifier(
+            iterations=600,
+            learning_rate=0.05,
+            depth=6,
+            l2_leaf_reg=3.0,
+            random_seed=42,
+            verbose=False,
+            allow_writing_files=False,
+            thread_count=-1,
+        )
+    except ImportError:
+        pass
     folds = StratifiedKFold(n_splits=args.folds, shuffle=True, random_state=42)
     prediction_name = prediction_column(sample, test, target)
     metrics = {"target": target, "prediction_column": prediction_name, "dropped_identifier_like": identifier_like, "models": {}}
@@ -249,6 +264,7 @@ def main() -> None:
         "hist_gradient_boosting": nan_native_preprocessor,
         "hist_gradient_boosting_small": nan_native_preprocessor,
         "lightgbm": nan_native_preprocessor,
+        "catboost": nan_native_preprocessor,
     }
     for name, estimator in models.items():
         pipeline = Pipeline(
