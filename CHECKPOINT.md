@@ -1,0 +1,46 @@
+# CHECKPOINT — autonomous-agent-prediction-beta
+
+> 恢复入口：先读本文件，再看 `TODO.md`（未来工作）与 `LOG.md`（历史）。
+> 比赛：https://www.kaggle.com/competitions/autonomous-agent-prediction-beta
+> 截止：2026-08-06 23:59 UTC。指标 ROC AUC。每 session：60 分钟 / $2 LLM / 30 次提交 / 选 2 个最终提交。
+
+## 关键事实（不易再发现的）
+
+- **官方 evaluator 需要 Docker**：`Evaluation` 默认建 `DockerSandbox(image="gcr.io/kaggle-images/python")`（几十 GB）。本机磁盘只剩 ~20Gi，装不下 → 用 `scripts/run_local_eval_nodocker.py`（自写 `LocalSandbox`，subprocess + tempdir，已冒烟测试通过）。
+- **`Evaluation(config, metric, sandbox=…)` 接受自定义沙箱**；传入时**不会**自动 initialize——runner 必须自己写入 `train.csv`/`test.csv`/`sample_submission.csv`（官方也只给这三个文件，agent 看不到 DATA.md/target_col.txt/solution.csv）。
+- **直连模式只支持 Gemini 系模型**（`GEMINI_API_KEY`）：models.yaml 的 path 是 OpenRouter 风格 `openai/<vendor>/<model>`，直连时只有 `openai/google/*` 被改写成 `gemini/<alias>`；其他 vendor 需要 `MODEL_PROXY_URL`+`MODEL_PROXY_API_KEY`（OpenRouter 兼容端点）。
+- **LLM key 未解决**（用户决策）：本机未确认有 GEMINI/OpenRouter key；不要扫其他项目的 .env 找 key（权限层会拦，且属用户决策）。
+- **agent 目录里不能有 `__pycache__`/`.pyc`**：官方 validator dry-run 编译直接 FAIL。本地跑过 skill 脚本后要清理（`find … -name __pycache__ -exec rm -rf {} +`）。`scripts/package_submission.py` 打 zip 时已排除。
+- 16 个可见数据集：500–50k 行、10–32 列，全部 `row_id`/`target`，solution.csv 带 Usage=Public/Private 划分；风格像 Kaggle Tabular Playground 合成数据。
+- validator 用法：`.venv/bin/python competition_data/validate_submission.py --agent-dir <绝对路径>`（相对路径会错误地拼到 competition_data 下）。
+
+## 当前状态（2026-07-13）
+
+- venv：`.venv/`，官方 requirements + 两个 wheel 已装好（pandas 2.3.3 / sklearn 1.9.0）。
+- `submissions/01_starter/` 通过官方 validator（7 tools 编译成功），`submission.zip` 干净（7 文件）。**尚未上传 Kaggle，尚未跑过端到端 LLM eval。**
+- **starter 的 target_col.txt 依赖已修复**（harness 根本不提供该文件；skill 脚本现在自动推断目标列，详见 LOG 2026-07-13）。
+- **16 数据集 sweep 完成，零失败**（11–40s/数据集）：HGB 赢 12/16，小样本（≲2k 行）ET 赢且 CV 能预警；双最终选「CV-best 单模 + blend」；Public 紧跟 Private。表：`submissions/01_starter/output/sweep/summary.md`，分析：`docs/competition-notes.md`。
+
+## 操作手册
+
+```bash
+cd /Users/jamie/Documents/Promptfoo/autonomous-agent-prediction-beta
+.venv/bin/python scripts/package_submission.py                    # 打包 zip
+.venv/bin/python competition_data/validate_submission.py \
+  --agent-dir "$PWD/submissions/01_starter/agent"                 # 官方校验
+.venv/bin/python scripts/sweep_baselines.py                       # 16 数据集基线扫描
+.venv/bin/python scripts/run_local_eval_nodocker.py \
+  --submission-dir submissions/01_starter/agent --dataset train_01  # 端到端（需 LLM key）
+```
+
+## 光标（下一步）
+
+1. 等 sweep 结束 → 把 summary 写进 LOG，分析数据集家族/失败模式。
+2. **等用户定 LLM key 方案**（Gemini free key 最简 / OpenRouter proxy 全模型可用）→ 首次端到端跑 train_01。
+3. e2e 通过后：多数据集可靠性 → prompt/策略迭代 → 上传 Kaggle 首个 LB 分。
+
+## 链接
+
+- 任务/约束/风险与实验计划：`docs/competition-notes.md`
+- 官方 demo notebook：`references/demo_notebook/`
+- wheel 源码解包（临时）：`/tmp/kk_wheel`、`/tmp/adk_wheel`
