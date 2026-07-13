@@ -35,8 +35,11 @@ the hidden split. The metric is ROC AUC.
    Strong defaults include regularized linear models, Extra Trees, and histogram
    gradient boosting. Avoid unavailable packages and uncontrolled searches.
 6. Submit only candidates supported by cross-validation or a clear diversity
-   argument. Track each submission ID, model, CV mean/std, public score, runtime,
-   and important assumptions in `experiment_log.md`.
+   argument. Immediately after every `submit_predictions` call, append one line
+   to `experiment_log.md`: submission ID, exact prediction file, model and its
+   configuration, CV mean/std, and (once known) the public score. Consult this
+   log before reasoning about past submissions — never reconstruct from memory
+   which file a submission came from.
 7. If two good models make different predictions, test a simple probability or
    rank blend. Do not repeatedly tune against the public score.
 8. Select two final submissions: the most stable high-CV candidate and either a
@@ -72,12 +75,17 @@ structure, run `train_baselines.py` to create reproducible Extra Trees and
 histogram-gradient-boosting candidates. Inspect its CV report before submitting.
 Modify or replace the generated code when the dataset structure warrants it.
 
-Evidence from the sixteen visible datasets of this family: histogram gradient
-boosting usually wins on larger sets, while regularized logistic regression or
-Extra Trees often win on smaller or quasi-linear ones. `train_baselines.py`
-already trains all of these (plus a heavily regularized boosting variant on
-small data) and blends the two CV-best models. Cross-validation reliably
-identified the best candidate on every visible dataset, and the public split
-tracks the private split closely. A sound default final pair is the CV-best
-single model plus the blend. The baseline script costs well under a minute per
-run, so spend remaining time on targeted improvements, not leaderboard probes.
+Evidence from the sixteen visible datasets of this family: LightGBM or
+histogram gradient boosting usually wins on larger sets (both are fed NaN
+natively — do not impute for them, missingness carries signal), while
+regularized logistic regression or Extra Trees often win on smaller or
+quasi-linear ones. `train_baselines.py` already trains all of these (plus a
+heavily regularized boosting variant on small data) and blends the two CV-best
+models. Cross-validation reliably identified the best candidate on every
+visible dataset, and the public split tracks the private split closely. A
+sound default final pair is the CV-best single model plus the blend. Two
+measured warnings: missing-indicator columns did NOT help beyond native NaN
+handling, and target-encoded features inflate CV without improving held-out
+score — treat both with skepticism. The baseline script costs about a minute
+per run, so spend remaining time on targeted improvements, not leaderboard
+probes.

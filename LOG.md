@@ -7,6 +7,13 @@
 - A/B 诊断：`01_starter`（逻辑同、仅模型不同）已上传，等待评分。
 - **gemini 版 COMPLETE：public 0.817，官方排名 35/120**（首次有效提交，前 30%）。A/B 结论坐实：deepseek=后端容量问题，包本身没问题。榜首 0.830，前 20 名 0.819–0.830；**0.817 上挤了 11 支队**——疑似官方 demo agent 的天然分数带，要出头必须超越 demo 级别的建模（feature engineering / 更强模型 / agent 迭代策略）。
 
+## 2026-07-13（session 2 续 3，Claude — v4/v5 基线迭代）
+
+- **v4 = +LightGBM（NaN 原生预处理）+ HGB 去中位数填充**：sweep 对 v3 **平均 +0.0056，9 涨 2 跌**（跌≤0.001 噪声级）。train_06 **+0.040**（缺失=强信号，填充一直在抹掉它）；LGBM 在 5/16 CV 最优。离线 policy 均值 ~0.802。
+- train_13 trace 复盘修正：agent 报的"混合类型列"是它自己 pipeline 的误诊（数据干净）；它浪费 ~6 轮回忆 sub↔文件映射 → prompt 强化提交即记账。
+- 写 `engineer_features.py`（数值矫正+缺失指示+fold-safe 目标编码）。train_13 A/B：**目标编码 CV 虚高（+0.055）而 private 基本不动**——te 的 OOF 折叠与下游 CV 折叠不一致 → 轻微泄漏。te 不进主管线（提高默认门槛到 25+ 基数，SKILL.md 写明 CV 偏置警告），只把无标签的缺失指示列并入 train_baselines（`add_indicator=True`）= v5，sweep 验证中。
+- **v5 被 sweep 否决**：−0.0008 均值，1 涨 5 跌（train_05 −0.0098、train_09 −0.0054，小样本受害）——梯度提升已原生看 NaN，指示列对 ET/logistic 是噪声维度。已回滚，**定版 v4**（sweep 结果存 `sweep_v5_rejected/`）。agent 单数据集的 CV 结论（+0.012）不可直接采信=再次验证 sweep-first 纪律。两条实测警告（缺失指示无益、目标编码 CV 虚高）写进 system.md。
+
 ## 2026-07-13（session 2 续，Claude — key 接入 + 首次 e2e）
 
 - 用户提供 DEEPSEEK_API_KEY（`deepseek-chat` 现指向 **deepseek-v4-flash**）。搭 `scripts/model_proxy_shim.py`（FastAPI，catalog 模型名→DeepSeek API，流式/工具调用/usage 均透传，响应 model 名改写回请求 slug 以驱动预算计价）。venv 需补 `orjson`（LiteLLM OpenAI 路径）。

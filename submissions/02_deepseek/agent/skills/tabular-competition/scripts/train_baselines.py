@@ -155,6 +155,24 @@ def main() -> None:
         remainder="drop",
     )
 
+    # Gradient-boosting models handle NaN natively; imputing would erase the
+    # missingness signal, which is often informative in this dataset family.
+    nan_native_preprocessor = ColumnTransformer(
+        [
+            ("numeric", "passthrough", numeric),
+            (
+                "categorical",
+                OrdinalEncoder(
+                    handle_unknown="use_encoded_value",
+                    unknown_value=-1,
+                    encoded_missing_value=np.nan,
+                ),
+                categorical,
+            ),
+        ],
+        remainder="drop",
+    )
+
     scaled_numeric_pipe = Pipeline(
         [("imputer", SimpleImputer(strategy="median")), ("scaler", StandardScaler())]
     )
@@ -203,12 +221,35 @@ def main() -> None:
             validation_fraction=0.15,
             random_state=42,
         )
+    try:
+        from lightgbm import LGBMClassifier
+
+        models["lightgbm"] = LGBMClassifier(
+            n_estimators=500,
+            learning_rate=0.05,
+            num_leaves=31,
+            min_child_samples=20,
+            subsample=0.8,
+            subsample_freq=1,
+            colsample_bytree=0.8,
+            reg_lambda=1.0,
+            random_state=42,
+            n_jobs=-1,
+            verbose=-1,
+        )
+    except ImportError:
+        pass
     folds = StratifiedKFold(n_splits=args.folds, shuffle=True, random_state=42)
     prediction_name = prediction_column(sample, test, target)
     metrics = {"target": target, "prediction_column": prediction_name, "dropped_identifier_like": identifier_like, "models": {}}
     test_predictions = {}
 
-    preprocessors = {"logistic": linear_preprocessor}
+    preprocessors = {
+        "logistic": linear_preprocessor,
+        "hist_gradient_boosting": nan_native_preprocessor,
+        "hist_gradient_boosting_small": nan_native_preprocessor,
+        "lightgbm": nan_native_preprocessor,
+    }
     for name, estimator in models.items():
         pipeline = Pipeline(
             [("preprocess", clone(preprocessors.get(name, preprocessor))), ("model", estimator)]
