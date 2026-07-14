@@ -50,7 +50,8 @@ cd /Users/jamie/Documents/Promptfoo/autonomous-agent-prediction-beta
 
 - **机制关键**：每次提交同时跑 public+private 两 session；private LB 每次提交都累积（对我们隐藏），最终按 private 最佳。42 名是 public（33 队挤 0.817），最终 private 会大洗牌，我们稳健方法有利。
 - **C+ 已实施**：system.md 加防御规则（floor-first 早提交保底 + fail-safe 段）防"0 提交"（官方头号失败）。validator PASS，e2e train_09 验证 floor-first 中。
-- **下一步**：e2e 确认 floor-first 行为 → 若今天有配额，传加固版 v8（在 private 多一次更稳健采样）→ 否则待明天。**这基本是收尾**：建模到顶（B 证实）+ 全场卡 0.81–0.83（外部）+ C+ 加固已保 private 下限 = 方案到位，押 private。
+- **floor-first 已验证生效**（train_09 e2e：开跑 101s/1.7min 即提交保底 blend，7 提交克制，final 0.6558≈基线）。**v8 加固版就绪待传**（`submissions/01_starter/submission.zip`，validator PASS + e2e 验证）：v6 模型 + 防御规则，strictly 比 v6 稳健。今天配额已尽（v8 上传 400，v6 今早 00:09 UTC 占用），**待明天 UTC 午夜后传**（手动 `kaggle competitions submit -c autonomous-agent-prediction-beta -f submissions/01_starter/submission.zip -m "v8..."`）。价值=private 多一次带 floor-first 保底的采样（public 大概率仍 0.817，建模同 v6）。
+- **⭐ 方案到位（收尾）**：建模到顶（B 证实）+ 全场卡 0.81–0.83（外部校准）+ C+ 加固保 private 下限。42 名是 public，最终按 private（每次提交累积、赛末取最佳）会大洗牌，我们稳健方法有利。押 private。
 - A（declarative 大重构）仍是可选练手项，但不提分，ROI 低，非必要。
 
 ### 历史光标：B 建模增量已榨干（2026-07-14）
