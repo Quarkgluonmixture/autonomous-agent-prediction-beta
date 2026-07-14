@@ -1,5 +1,12 @@
 # LOG（历史，只增不改）
 
+## 2026-07-14（session 2 续 7，Claude — cross-AI 战略 + 路径 B 起步）
+
+- 读官方 Overview + 论坛（CLI `topics`）：**机制澄清**——public/private 是**两个不同隐藏数据集**（两个 session），非同 test 行划分；最终按 private。**论坛帖 724482 "wise agent tips"** = 完整攻略，验证我们多数判断（GBM/CatBoost categorical/NaN 原生/不加 indicator/小样本降 num_leaves），并提出核心架构差异：**LLM 只写 declarative config、禁写 .py**（我们的 agent 仍自由写代码，e2e trace 显示大量浪费在 debug 自己代码）。
+- **cross-AI（Claude + gpt-5.5 high，各自独立零预设，`docs/cross-ai-audits/2026-07-14-agent-architecture/`）**：codex gpt-5.6 不支持 ChatGPT 账户、xhigh 两次无产出 → 退 gpt-5.5 high（隔离目录防它读我们 repo 破坏独立性）。**双方独立高度一致**：终点=确定性 declarative batch AutoML（为可靠性+省预算+private 稳健，非破 public 0.817）；0.817 是 public 隐藏集天花板别追；按 policy 在 16 集评估（gpt-5.5 建议 LODO）；最终两选 diverse；public 只当 canary。无方向分歧，唯一 fork=投入程度。**用户选 B（增量起步）**。
+- **seed ensembling 实测**（验证我 #1 假设）：train_13 +0.0013、train_07 +0.0008 —— 真提分但小（树种子方差小）。**修正**：用满预算主力是宽超参网格（adaptivity），非 seed 平均。
+- **B 第一步**：train_baselines 加 lightgbm_deep + catboost_deep（每 GBM 族 medium+deep，CV 现场选深浅），8 模型冒烟通过，v7 全量 sweep 验证中（vs v6）。
+
 ## 2026-07-14（session 2 续 6，Claude — v6 上传 + LB 负结果）
 
 - 配额 UTC 午夜重置实测：后台循环 21:28–23:58 UTC 全 400，00:09 UTC 手动即成功。停循环，v6 上传。

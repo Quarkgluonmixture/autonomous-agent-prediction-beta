@@ -40,17 +40,18 @@ cd /Users/jamie/Documents/Promptfoo/autonomous-agent-prediction-beta
 
 - **v3 与 v6 public 都 = 0.817**（排名 35/120，gemini 版）。榜首 0.830；0.817 原本就 11 队扎堆 ≈ demo 收敛带。
 - ⭐ **LB 负结果**：v6 的离线 +0.0072（LightGBM+CatBoost+NaN，12/16 零回退）**public 零兑现**（两次同分到 3 位）。→ **停止 baseline 模型堆砌**（public 无回报 + 过拟合可见集）。v6 保留（private 多数据集或兑现）。
-- **下一步诊断（需用户，登录墙）**：看 v6 提交页 agent 日志——public LB 几个隐藏集？agent 最终选了什么模型？→ 定位瓶颈。
+- **agent 日志拿不到**：CLI `episodes`/`logs` 是 simulation 类比赛功能，此赛无 episodes；COMPLETE 提交网页只给分数（ERROR 才有失败摘要）。只能靠分数这个黑盒信号。
+- ⭐ **cross-AI 战略结论（Claude + gpt-5.5，各自独立，2026-07-14，详见 `docs/cross-ai-audits/2026-07-14-agent-architecture/SYNTHESIS.md`）**：双方独立一致 = 终点是**确定性 declarative batch AutoML agent**（LLM 只写 config 禁写代码，为可靠性+省预算+private 稳健，**非**为突破 public 0.817）；0.817 是 public 那个隐藏集的天花板不是我们上限，别追 public；按 policy 在 16 集评估（gpt-5.5 建议 LODO）；最终两选要 diverse；public 只当 canary。**用户选路径 B（增量起步）**。seed ensembling 实测仅 +0.001（树种子方差小），"用满预算"主力是宽超参网格（CV 现场选/adaptivity），非 seed 平均。
 - ⚠ **提交只能用 gemini 系**：deepseek-v3.2 在官方 proxy 过载（RateLimitError×100 → ERROR）；deepseek 只做本地测试大脑。
 - ⚠ **每日提交配额 ≈ 2**（推断）：当日 deepseek(ERROR)+gemini(0.817) 两次后，第 3 次 v4 上传 **400 Bad Request**（ERROR 也计数）。等 UTC 午夜重置再传。
-- **v6 已就绪待传**（`submissions/01_starter/submission.zip`，validator 通过）：LightGBM + CatBoost + 梯度提升原生吃 NaN + 反 public-overfit 纪律 prompt。**累计离线 +0.0072 vs 已上榜 v3，12/16 改善零回退**（train_05 e2e 提交 27→10、追平基线）。**下次配额可用时第一件事就传它。**
+- **v6 已上传，public = 0.817**（= v3，public 天花板）。当前主力仍是 `submissions/01_starter/`（gemini-3.5-flash）。
 
-## 光标（下一步）
+## 光标（下一步）—— 路径 B（增量起步，用户选定 2026-07-14）
 
-1. **配额重置后立刻传 `01_starter/submission.zip`**（v6），拿 LB 反馈，对比 0.817。**已挂后台自动重试循环**（每 30min 试一次，配额恢复即传，~15h 上限）；若 session 中断循环会断，届时手动 `kaggle competitions submit -c autonomous-agent-prediction-beta -f submissions/01_starter/submission.zip -m "v6..."`。传成功后挂评分 monitor 看分。
-2. ⚠ **传 v6 前先别再堆离线建模增益**：16 可见集是有限样本，已连续优化 3 轮（v4 LightGBM+NaN / v6 CatBoost），继续抠有过拟合可见集风险。**v6 的 +0.0072 需 LB 反馈验证迁移率**（可见集增益→隐藏集增益）再决定下一步方向。
-3. 传 v6 前可做的（不占配额、非过拟合）：多数据集 e2e 质量保证（train_02/12 等，确认 v6 agent 端到端可靠 + 纪律行为跨数据集稳定）。
-4. 每次只攒"有把握的合版"再传，别浪费 ≈2/天 的配额。
+1. **进行中：B 第一步 = 适度宽超参网格**（train_baselines 加 lightgbm_deep + catboost_deep，让 CV 现场按数据集选深浅 = adaptivity/用满预算主力）。**v7 sweep 验证中**（`sweep_v6` 存旧版）；净正且 policy-level 不回退才保留，否则回滚（同 v5 处理）。
+2. **B 第二步 = diverse 双最终选择**：用 v7 sweep 的多候选预测，离线模拟"稳健 CV blend + 低相关备选"vs 现状"CV-best 单模 + blend"，policy-level 选更优。
+3. **B 之后 → 路径 A（declarative batch 重构）**：cross-ai 共识的终点（profile/batch.yaml/train_batch/select 脚本 + 禁 agent 写代码 + Golden-Rule prompt），根治 agent 写代码浪费、保 private 下限。B 验证完增量收益后再评估 A 的投入。
+4. **提交纪律**：配额 ≈2/天 UTC 午夜重置；只在离线 sweep 净正 + e2e 冒烟后，攒"有把握的合版"再传，别浪费配额。别再单纯堆固定模型（v3=v6=0.817 已证 public 零回报）——增益必须来自 adaptivity/泛化，不是 hardcode 可见集最优。
 
 ## e2e 已验证（2026-07-13）
 

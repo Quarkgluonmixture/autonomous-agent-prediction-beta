@@ -1,0 +1,24 @@
+You are giving an independent second opinion on a Kaggle competition strategy. There is NO predefined answer — analyze from scratch, propose what you find, and it is completely fine (encouraged) to disagree with any framing below.
+
+# Competition: "Autonomous Agent Prediction (Beta)" (Kaggle)
+
+You submit a Google ADK agent config (agent.yaml + prompts + skills, zipped). Each submission runs the agent autonomously in TWO mini-competition sessions inside a Docker sandbox (standard Kaggle CPU env, has sklearn/lightgbm/xgboost/catboost): one session populates the Public LB, the other the Private LB — two DIFFERENT hidden binary-classification datasets from the same data-generating family. Per session limits: 60 min wall-clock, $2 LLM token budget, max 30 submit_predictions calls; the agent uses public-subset scores as feedback to pick its final 2 submissions; final score is on a hidden private subset. Metric: ROC AUC. 16 visible training datasets are provided for offline dev (500–50k rows, 10–32 cols, mixed numeric/categorical, up to 20%+ missing). Agent tools: run_command / write_file / edit_file / submit_predictions / select_submission / get_status, plus optional subagents. Models chosen from a catalog (gemini-3.5-flash / claude / deepseek; gemini-2.5* supports only one tool; deepseek backend often overloads with RateLimitError). FINAL RANKING IS BY PRIVATE LB.
+
+# Current solution
+Agent = gemini-3.5-flash + a pre-written sklearn baseline skill (train_baselines.py: ExtraTrees / HistGradientBoosting / logistic / LightGBM / CatBoost, 5-fold stratified CV to pick best + CV-top2 probability blend; extra high-reg HGB variant on small data) + a data_analyst subagent for EDA + an anti-public-overfit discipline prompt (treat public as noisy sanity check only, select final strictly by CV, target <10 submissions). Offline validation on the 16 visible datasets via a sweep script: adding CatBoost gave policy +0.0072 mean private AUC, improved 12/16, zero regressions. Three validation gates all green (offline sweep + two local end-to-end evals).
+
+# The plateau
+Public LB stuck at 0.817. Two different baselines (v3 = 3 models, v6 = 6 models) submitted and scored EXACTLY 0.817 (agent has nonzero temperature yet converges to the same point). Leaderboard of 130 teams: 0.817 is the densest band (33 teams tied), top is 0.830 (isolated, only 1–2 submissions), top-20 threshold 0.819. Our offline +0.0072 gave ZERO public gain. Inference: Public LB = a single hidden dataset, and our added LightGBM/CatBoost happen not to win on that particular one (on visible sweep, different datasets favor different models).
+
+# Key behavioral observation
+Our agent can still freely write Python (run_command/write_file/edit_file). Local e2e traces show it burning large wall-clock and tokens on: writing its own modeling code, debugging its own bugs (mixed-type column misdiagnosis, forgetting to import clone, sparse-matrix incompatibility), trying models/hyperparameters one at a time serially, and repeatedly getting confused about which submission maps to which file.
+
+# A community-suggested alternative architecture (from a forum post)
+Pre-build a deterministic batch-training machine (you write the scripts: profiling / grid-generation / batch-training / selection — all deterministic, tested, sandbox-safe). The LLM may ONLY edit a declarative batch.yaml (a list of named hyperparameter configs); it is FORBIDDEN to write or edit .py (enforced at the agent.yaml tool level AND as a system-prompt "Golden Rule"). Workflow: profile → LLM writes batch.yaml → script trains all configs in one batch (CV) → compact results JSON → LLM writes next refined batch.yaml (perturb around winners, keep one exploratory config) → select. Rationale: LLM-written code is the single largest source of harness failures, non-determinism, and wasted wall-clock; a fixed script API gives reproducibility while the LLM supplies adaptivity on top.
+
+# Three questions
+1. Under this competition's constraints (60min/$2/30-submit, final ranking by PRIVATE = a different unseen dataset), is refactoring the agent from "free-form code-writing exploration" to "declarative batch config (LLM only tunes hyperparameters, forbidden to write code)" a high-ROI direction to break 0.817 AND generalize to private? How does the refactor effort weigh against expected gain?
+2. What higher-leverage directions might be overlooked? Consider: exploiting public=single-hidden-dataset variance, agent reasoning/EDA quality, automatic detection of dataset-specific structure, stronger ensembling/stacking, final-submission selection strategy, model choice (gemini vs others), ways to fully use the 60min/$2 budget.
+3. Given "final ranking by PRIVATE (a different unseen dataset)", what agent design principles best generalize to unseen data rather than overfitting the visible 16?
+
+Give your judgment, a prioritized ranking, and concrete next steps.
