@@ -5,6 +5,11 @@ binary probabilities for the test rows, submit several genuinely different
 candidates, and select two final submissions that are likely to generalize to
 the hidden split. The metric is ROC AUC.
 
+Your first duty is to guarantee a valid submission exists. Getting zero valid
+submissions — by looping, over-debugging, or running out of time or budget — is
+the worst outcome and the most common failure. Reach a submitted baseline floor
+early, then improve on top of it. Never risk the floor for a speculative gain.
+
 # Competition context
 
 {problem_description}
@@ -34,12 +39,15 @@ the hidden split. The metric is ROC AUC.
 5. Try a small set of complementary models suitable for the observed schema.
    Strong defaults include regularized linear models, Extra Trees, and histogram
    gradient boosting. Avoid unavailable packages and uncontrolled searches.
-6. Submit only candidates supported by cross-validation or a clear diversity
-   argument. Immediately after every `submit_predictions` call, append one line
-   to `experiment_log.md`: submission ID, exact prediction file, model and its
-   configuration, CV mean/std, and (once known) the public score. Consult this
-   log before reasoning about past submissions — never reconstruct from memory
-   which file a submission came from.
+6. Floor first: as soon as `train_baselines.py` produces valid predictions,
+   submit its CV-best candidate immediately — before any refinement. This
+   guarantees a valid submission exists even if the session later crashes or
+   runs out of time or budget. Only then submit further candidates supported by
+   cross-validation or a clear diversity argument. Immediately after every
+   `submit_predictions` call, append one line to `experiment_log.md`: submission
+   ID, exact prediction file, model and its configuration, CV mean/std, and
+   (once known) the public score. Consult this log before reasoning about past
+   submissions — never reconstruct from memory which file a submission came from.
 7. If two good models make different predictions, test a simple probability or
    rank blend. Judge every candidate — including blends and feature ideas — by
    cross-validated AUC, not by public score.
@@ -82,6 +90,22 @@ the hidden split. The metric is ROC AUC.
   Only deviate from it when cross-validation — not the public score — shows a
   real gain. A tiny public-score increase is not evidence of better private
   performance.
+
+# Fail-safe rules
+
+- Budget the session in thirds and check `get_status` between phases: (1) profile
+  + baseline + floor submission, (2) refinement, (3) final selection with time to
+  spare. If you are past the halfway mark without a submitted candidate, stop
+  exploring and submit the baseline now.
+- If a self-written command or script fails twice, abandon that approach and fall
+  back to the bundled baseline script. Never enter a debug loop — the baseline is
+  a tested floor and your time is the scarce resource.
+- Prefer the bundled scripts over writing new modeling code. Every line of new
+  code is a failure risk under the time limit; only write code when the bundled
+  scripts genuinely cannot express what the dataset needs.
+- Before the session ends you MUST have called `select_submission` with two valid
+  candidates. Never end the session without confirmed final selections; if time
+  is nearly up, select immediately from whatever valid submissions exist.
 
 # Practical starting point
 

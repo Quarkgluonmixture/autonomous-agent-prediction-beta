@@ -1,5 +1,11 @@
 # LOG（历史，只增不改）
 
+## 2026-07-14（session 2 续 8，Claude — C+ 轻量防御加固）
+
+- 用户澄清关切"只能 42 名吗"→ 讲清机制：**42 是 public 排名，最终按 private（另一个隐藏数据集），会大洗牌**；public 33 队挤 0.817（运气成分大，不迁移 private），我们方法为 private 泛化优化（16 集零回退/可靠）→ private 大概率好于 public 42。**机制纠正**：每次提交同时跑 public+private 两 session，private LB 每次提交都累积（对我们隐藏），最终取 private 最佳 → "押 private"已在发生。
+- 用户选 **C+（轻量防御加固）**。system.md 落三处（针对官方头号失败"agent 没提交就结束"）：Mission 加"首要职责=保证有有效提交"；workflow step 6 = **floor first**（baseline 出预测立即提交保底再改进）；新增 **Fail-safe rules** 段（三分法预算+过半没提交就交、自写命令失败 2 次回退 baseline 不 debug 循环、优先 bundled 脚本、结束前必 select_submission）。validator PASS，同步 deepseek 变体。
+- e2e train_09（小样本，验证 floor-first 行为）验证中。
+
 ## 2026-07-14（session 2 续 7，Claude — cross-AI 战略 + 路径 B 起步）
 
 - 读官方 Overview + 论坛（CLI `topics`）：**机制澄清**——public/private 是**两个不同隐藏数据集**（两个 session），非同 test 行划分；最终按 private。**论坛帖 724482 "wise agent tips"** = 完整攻略，验证我们多数判断（GBM/CatBoost categorical/NaN 原生/不加 indicator/小样本降 num_leaves），并提出核心架构差异：**LLM 只写 declarative config、禁写 .py**（我们的 agent 仍自由写代码，e2e trace 显示大量浪费在 debug 自己代码）。

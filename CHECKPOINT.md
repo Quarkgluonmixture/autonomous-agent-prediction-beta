@@ -46,7 +46,14 @@ cd /Users/jamie/Documents/Promptfoo/autonomous-agent-prediction-beta
 - ⚠ **每日提交配额 ≈ 2**（推断）：当日 deepseek(ERROR)+gemini(0.817) 两次后，第 3 次 v4 上传 **400 Bad Request**（ERROR 也计数）。等 UTC 午夜重置再传。
 - **v6 已上传，public = 0.817**（= v3，public 天花板）。当前主力仍是 `submissions/01_starter/`（gemini-3.5-flash）。
 
-## 光标（下一步）—— B 建模增量已榨干（2026-07-14），待用户重定 A vs C
+## 光标（下一步）—— C+ 轻量防御加固（用户选定 2026-07-14）
+
+- **机制关键**：每次提交同时跑 public+private 两 session；private LB 每次提交都累积（对我们隐藏），最终按 private 最佳。42 名是 public（33 队挤 0.817），最终 private 会大洗牌，我们稳健方法有利。
+- **C+ 已实施**：system.md 加防御规则（floor-first 早提交保底 + fail-safe 段）防"0 提交"（官方头号失败）。validator PASS，e2e train_09 验证 floor-first 中。
+- **下一步**：e2e 确认 floor-first 行为 → 若今天有配额，传加固版 v8（在 private 多一次更稳健采样）→ 否则待明天。**这基本是收尾**：建模到顶（B 证实）+ 全场卡 0.81–0.83（外部）+ C+ 加固已保 private 下限 = 方案到位，押 private。
+- A（declarative 大重构）仍是可选练手项，但不提分，ROI 低，非必要。
+
+### 历史光标：B 建模增量已榨干（2026-07-14）
 
 - **B 实证失败，代码已回滚回 v6**（6 模型）：宽网格净负（+0.00001，1 涨 3 跌，deep 变体 CV 过拟合，`sweep_v7_rejected/`）；diverse 选择无空间（当前「CV-best+blend」离 oracle 仅 0.00014，变体全更差）。
 - ⭐ **建模层面到顶**（v4/v6 public 零兑现 + v5 负 + v7 净负 + diverse 已最优）。剩余价值只在架构层面。
