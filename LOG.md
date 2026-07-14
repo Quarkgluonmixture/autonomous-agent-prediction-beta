@@ -8,6 +8,7 @@
 - **B 第一步（宽网格）失败并回滚**：lightgbm_deep + catboost_deep 全量 sweep vs v6 = **+0.00001 均值，1 涨 3 跌**，且训练时间翻倍（train_03 140s vs 30s）。deep 变体在 train_02/10/16 CV 虚高但 private 更差（CV 过拟合）。回滚回 6 模型（sweep 存 `sweep_v7_rejected/`）。
 - **B 第二步（diverse 选择）无空间**：用 v6 sweep 6 候选离线模拟——当前「CV-best 单模 + blend」离 oracle 仅 0.00014，所有 diverse 变体更差（cvtop2 −0.0015、blend-only −0.0006、blend+cv2nd −0.0004）。
 - ⭐ **实证结论：建模层面到顶**（v4/v6 public 零兑现 + v5 indicator 负 + v7 宽网格净负 + diverse 已最优）。剩余价值只在架构层面（A=declarative 的可靠性/private 尾部风险防护）或接受 v6 押 private（C）。B 增量已榨干 → 需用户重定 A vs C。
+- **外部搜索校准（论坛 + web）**：验证"到顶"非闭门错觉——官方 demo agent = **0.81**；Chris Deotte(cdeotte 4x GM)+ CPMP 在赛却不在 public 前列，榜首仅 0.830 → 顶级选手全卡 0.81–0.83，我们 0.817 在顶级带内。**沙箱离线禁 pip install**（Ryan 确认，锁死预装库）。官方："小模型做大部分工作能走很远"（撑 declarative 为效率非突破）。web 无本赛 winning solution（进行中）；AutoKaggle（多 agent 写代码）与本赛离线/60min/$2 约束冲突，不直接适用。⚠ 两置顶公告 CLI 拿不到（"Private LB static replay" + "Evaluator FAQ"）→ 需用户贴。
 
 ## 2026-07-14（session 2 续 6，Claude — v6 上传 + LB 负结果）
 
