@@ -46,12 +46,15 @@ cd /Users/jamie/Documents/Promptfoo/autonomous-agent-prediction-beta
 - ⚠ **每日提交配额 ≈ 2**（推断）：当日 deepseek(ERROR)+gemini(0.817) 两次后，第 3 次 v4 上传 **400 Bad Request**（ERROR 也计数）。等 UTC 午夜重置再传。
 - **v6 已上传，public = 0.817**（= v3，public 天花板）。当前主力仍是 `submissions/01_starter/`（gemini-3.5-flash）。
 
-## 光标（下一步）—— 路径 B（增量起步，用户选定 2026-07-14）
+## 光标（下一步）—— B 建模增量已榨干（2026-07-14），待用户重定 A vs C
 
-1. **进行中：B 第一步 = 适度宽超参网格**（train_baselines 加 lightgbm_deep + catboost_deep，让 CV 现场按数据集选深浅 = adaptivity/用满预算主力）。**v7 sweep 验证中**（`sweep_v6` 存旧版）；净正且 policy-level 不回退才保留，否则回滚（同 v5 处理）。
-2. **B 第二步 = diverse 双最终选择**：用 v7 sweep 的多候选预测，离线模拟"稳健 CV blend + 低相关备选"vs 现状"CV-best 单模 + blend"，policy-level 选更优。
-3. **B 之后 → 路径 A（declarative batch 重构）**：cross-ai 共识的终点（profile/batch.yaml/train_batch/select 脚本 + 禁 agent 写代码 + Golden-Rule prompt），根治 agent 写代码浪费、保 private 下限。B 验证完增量收益后再评估 A 的投入。
-4. **提交纪律**：配额 ≈2/天 UTC 午夜重置；只在离线 sweep 净正 + e2e 冒烟后，攒"有把握的合版"再传，别浪费配额。别再单纯堆固定模型（v3=v6=0.817 已证 public 零回报）——增益必须来自 adaptivity/泛化，不是 hardcode 可见集最优。
+- **B 实证失败，代码已回滚回 v6**（6 模型）：宽网格净负（+0.00001，1 涨 3 跌，deep 变体 CV 过拟合，`sweep_v7_rejected/`）；diverse 选择无空间（当前「CV-best+blend」离 oracle 仅 0.00014，变体全更差）。
+- ⭐ **建模层面到顶**（v4/v6 public 零兑现 + v5 负 + v7 净负 + diverse 已最优）。剩余价值只在架构层面。
+- **待用户决策 A vs C**（B 已排除）：
+  - **A = declarative batch 重构**（cross-ai 终点）：不提分，价值=消除 agent 写代码的尾部风险（private 未见数据集可能触发 agent 没见过的 bug→crash→0 提交）。~3-5 天。但 agent 现已相当可靠（4 个 e2e 全 completed、纪律 prompt 有效），A 的边际可靠性收益存疑。
+  - **C = 接受 v6 押 private**：零工作量。v6 稳健 + 可靠已就位，最终按 private。可选务实中间路线：现有 agent 上加轻量防御性 prompt 规则（严格时间预算、早提交保底、禁过度 debug 自写代码），低成本获 A 的部分尾部风险防护。
+  - **Claude 倾向**：C + 轻量防御加固（B 证明建模无空间 + agent 已可靠 → 大重构 A 的 ROI 低；务实加固性价比更高）。
+- **提交纪律**：配额 ≈2/天 UTC 午夜重置。v6 已在榜 0.817。别再堆固定模型（public 零回报已证）。
 
 ## e2e 已验证（2026-07-13）
 

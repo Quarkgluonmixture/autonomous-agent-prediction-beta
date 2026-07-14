@@ -239,19 +239,6 @@ def main() -> None:
             n_jobs=-1,
             verbose=-1,
         )
-        models["lightgbm_deep"] = LGBMClassifier(
-            n_estimators=800,
-            learning_rate=0.03,
-            num_leaves=63,
-            min_child_samples=10,
-            subsample=0.8,
-            subsample_freq=1,
-            colsample_bytree=0.7,
-            reg_lambda=0.5,
-            random_state=42,
-            n_jobs=-1,
-            verbose=-1,
-        )
     except ImportError:
         pass
     try:
@@ -262,16 +249,6 @@ def main() -> None:
             learning_rate=0.05,
             depth=6,
             l2_leaf_reg=3.0,
-            random_seed=42,
-            verbose=False,
-            allow_writing_files=False,
-            thread_count=-1,
-        )
-        models["catboost_deep"] = CatBoostClassifier(
-            iterations=900,
-            learning_rate=0.03,
-            depth=8,
-            l2_leaf_reg=1.0,
             random_seed=42,
             verbose=False,
             allow_writing_files=False,
@@ -289,9 +266,7 @@ def main() -> None:
         "hist_gradient_boosting": nan_native_preprocessor,
         "hist_gradient_boosting_small": nan_native_preprocessor,
         "lightgbm": nan_native_preprocessor,
-        "lightgbm_deep": nan_native_preprocessor,
         "catboost": nan_native_preprocessor,
-        "catboost_deep": nan_native_preprocessor,
     }
     for name, estimator in models.items():
         pipeline = Pipeline(
