@@ -36,9 +36,11 @@ cd /Users/jamie/Documents/Promptfoo/autonomous-agent-prediction-beta
   --submission-dir submissions/01_starter/agent --dataset train_01  # 端到端（需 LLM key）
 ```
 
-## Kaggle 榜单状态（2026-07-13）
+## Kaggle 榜单状态（2026-07-14）
 
-- **已上榜 public 0.817，排名 35/120**（gemini-3.5-flash v3 版）。榜首 0.830；0.817 挤 11 队 ≈ demo 水平。
+- **v3 与 v6 public 都 = 0.817**（排名 35/120，gemini 版）。榜首 0.830；0.817 原本就 11 队扎堆 ≈ demo 收敛带。
+- ⭐ **LB 负结果**：v6 的离线 +0.0072（LightGBM+CatBoost+NaN，12/16 零回退）**public 零兑现**（两次同分到 3 位）。→ **停止 baseline 模型堆砌**（public 无回报 + 过拟合可见集）。v6 保留（private 多数据集或兑现）。
+- **下一步诊断（需用户，登录墙）**：看 v6 提交页 agent 日志——public LB 几个隐藏集？agent 最终选了什么模型？→ 定位瓶颈。
 - ⚠ **提交只能用 gemini 系**：deepseek-v3.2 在官方 proxy 过载（RateLimitError×100 → ERROR）；deepseek 只做本地测试大脑。
 - ⚠ **每日提交配额 ≈ 2**（推断）：当日 deepseek(ERROR)+gemini(0.817) 两次后，第 3 次 v4 上传 **400 Bad Request**（ERROR 也计数）。等 UTC 午夜重置再传。
 - **v6 已就绪待传**（`submissions/01_starter/submission.zip`，validator 通过）：LightGBM + CatBoost + 梯度提升原生吃 NaN + 反 public-overfit 纪律 prompt。**累计离线 +0.0072 vs 已上榜 v3，12/16 改善零回退**（train_05 e2e 提交 27→10、追平基线）。**下次配额可用时第一件事就传它。**

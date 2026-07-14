@@ -1,5 +1,13 @@
 # LOG（历史，只增不改）
 
+## 2026-07-14（session 2 续 6，Claude — v6 上传 + LB 负结果）
+
+- 配额 UTC 午夜重置实测：后台循环 21:28–23:58 UTC 全 400，00:09 UTC 手动即成功。停循环，v6 上传。
+- **v6 public = 0.817，与 v3 完全相同到 3 位**（sub 54665162 vs 54646850）。离线 sweep +0.0072/12-of-16 零回退**在 public LB 零兑现**。
+- 解读：agent 有温度却两次收敛同一点 → 0.817 是"标准 tabular agent"在该 public 隐藏集的天然收敛带（榜单 11 队扎堆佐证）。baseline 模型库扩充（LightGBM/CatBoost/NaN）不改变 agent 最终选择在该数据集的排序。
+- **战略转向**：停止 baseline 模型堆砌（public 零回报 + 过拟合 16 可见集风险，已两次验证）。保留 v6（离线稳健，public 可能单/少数据集 ≠ private 多数据集，赛末 private 或兑现）。
+- **待用户诊断**：Kaggle 提交页的 agent 运行日志能答"public LB 几个隐藏集 / agent 选了什么模型"→ 定位瓶颈（agent 行为收敛 vs 数据集特性）。只有登录用户看得到。
+
 ## 2026-07-13（session 2 续 2，Claude — 首次 Kaggle 提交）
 
 - 上传 `02_deepseek/submission.zip` → **SubmissionStatus.ERROR**。网页日志（用户提供）：`litellm.RateLimitError … The model is currently experiencing heavy load … Retried 100 times` —— **Kaggle beta 后端的 deepseek-v3.2 容量过载**，非我们包的问题（本地 e2e 同包全绿）。
