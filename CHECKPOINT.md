@@ -1,6 +1,7 @@
 # CHECKPOINT — autonomous-agent-prediction-beta
 
 > 恢复入口：先读本文件，再看 `TODO.md`（未来工作）与 `LOG.md`（历史）。
+> ⚠ **已公开**：https://github.com/Quarkgluonmixture/autonomous-agent-prediction-beta （PUBLIC，2026-07-15）。**双分支**：本地 `master`=完整工作历史（CHECKPOINT/TODO/references/cross-ai transcript 都 gitignored 不公开）；远程 `origin/main`=clean 单 commit 公开版。更新公开=切 main 改+push；日常工作在 master。别把内部文件（本文件/TODO/references）推到 main。
 > 比赛：https://www.kaggle.com/competitions/autonomous-agent-prediction-beta
 > 截止：2026-08-06 23:59 UTC。指标 ROC AUC。每 session：60 分钟 / $2 LLM / 30 次提交 / 选 2 个最终提交。
 
