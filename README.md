@@ -7,9 +7,25 @@ Docker sandbox where it has 60 minutes, a $2 LLM budget, and 30 submission calls
 to autonomously profile an unseen tabular dataset, train models, and select its
 two final submissions. It's scored on a hidden test split by ROC AUC.
 
-**Result:** public score **~0.817**, in the modal band of the leaderboard
-(top ~third of 130 teams). More interesting than the score is *why* it plateaus
-there — see [Findings](#findings).
+**Result:** public **~0.817** (modal band, ~top third of 130 teams); final
+ranking is by a *private* leaderboard announced after the 2026-08-06 deadline —
+see [Results](#results). What's more interesting than the score is *why* it
+plateaus — see [Findings](#findings).
+
+## Results
+
+| Leaderboard | Score | Standing | Status |
+|---|---|---|---|
+| Public | 0.816–0.817 | modal band, ~top third of 130 teams | final |
+| **Private** (decides ranking) | _pending_ | _pending_ | announced after the 2026-08-06 deadline |
+
+Final ranking is by the **private** leaderboard — a *different* hidden dataset
+from the public one — so the public standing above is not the final result. The
+public band is crowded with agents that converge to the same score; the bet here
+is that a robust, CV-validated, reliably-completing agent generalizes better to
+the unseen private dataset (see [Findings](#findings)).
+
+<!-- RESULTS PLACEHOLDER — update the private score + final rank here after the results drop (~2026-08-07) -->
 
 ## Approach
 
