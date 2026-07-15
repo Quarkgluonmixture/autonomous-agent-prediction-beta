@@ -2,7 +2,7 @@
 
 ## 2026-07-15（Claude — v8 上传）
 
-- 配额重置，传 v8 加固版（`submissions/01_starter/`，gemini-3.5-flash）。评分中。预期 public ≈ 0.817（建模同 v6），价值在 private 的 floor-first 保底采样。
+- 配额重置，传 v8 加固版（`submissions/01_starter/`，gemini-3.5-flash）。**public = 0.816**（v6 0.817，差 0.001 在单数据集方差内，符合预期——加固不提 public，建模同 v6）。三次提交 v3/v6/v8 public 全 ≈0.817 → 再坐实天花板。private 上 v8 多一次带 floor-first 保底的采样（最稳健，赛末取最佳）。**方案到位收尾，押 private。**
 
 ## 2026-07-14（session 2 续 8，Claude — C+ 轻量防御加固）
 
