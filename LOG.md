@@ -1,5 +1,9 @@
 # LOG（历史，只增不改）
 
+## 2026-07-15（Claude — v8 上传）
+
+- 配额重置，传 v8 加固版（`submissions/01_starter/`，gemini-3.5-flash）。评分中。预期 public ≈ 0.817（建模同 v6），价值在 private 的 floor-first 保底采样。
+
 ## 2026-07-14（session 2 续 8，Claude — C+ 轻量防御加固）
 
 - 用户澄清关切"只能 42 名吗"→ 讲清机制：**42 是 public 排名，最终按 private（另一个隐藏数据集），会大洗牌**；public 33 队挤 0.817（运气成分大，不迁移 private），我们方法为 private 泛化优化（16 集零回退/可靠）→ private 大概率好于 public 42。**机制纠正**：每次提交同时跑 public+private 两 session，private LB 每次提交都累积（对我们隐藏），最终取 private 最佳 → "押 private"已在发生。
