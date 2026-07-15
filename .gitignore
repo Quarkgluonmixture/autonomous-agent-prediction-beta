@@ -1,0 +1,21 @@
+.DS_Store
+.env
+.venv/
+__pycache__/
+*.py[cod]
+
+# Kaggle competition assets and generated artifacts
+competition_data/
+submission.zip
+submissions/*/submission.zip
+submissions/*/output/*
+!submissions/*/output/.gitkeep
+artifacts/
+local_eval/
+
+# Internal working state — not for the public repo
+CHECKPOINT.md
+TODO.md
+references/
+docs/cross-ai-audits/*/codex-transcript.md
+docs/cross-ai-audits/*/prompt.md
