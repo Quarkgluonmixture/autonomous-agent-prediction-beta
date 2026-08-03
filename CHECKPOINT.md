@@ -78,7 +78,30 @@ cd /Users/jamie/Documents/Promptfoo/autonomous-agent-prediction-beta
 
 自研 v9 按上述 1–4 改造 **+** 社区 0.824 模板原样跑一次作对照锚点/保险，两条腿都留着；公开 README 注明出处（Kaggle notebook 默认 Apache-2.0）。具体排期见 `TODO.md`。
 
-### v9 已实施并上传（2026-08-03 20:40 UTC，等分中）
+### ⭐ 当前状态（2026-08-03 22:20 UTC）
+
+- **v9 已上榜：public 0.818**（v8 0.816 / v6 0.817 / v3 0.817）——三周来第一次离开 0.817 平台。
+  幅度在单集方差量级内，但方向与离线 +0.0021 一致；**且这一版 optimizer 被饿死了**（见下），
+  所以 0.818 是纯「模型广度 + rank/hillclimb + best-public 选择」的分数。
+- **v11 已打包待传**（`/tmp/subB/submission.zip`，validator PASS）：离线 **+0.00159 vs v9，13 涨 1 跌，
+  90% 区间 [+0.00026, +0.00293]**。今天配额已尽 → 挂了后台任务在 UTC 午夜后自动上传。
+  ⚠ **新发现：因文件名被拒的 400 似乎也占配额**（今天 1 次被拒 + 1 次成功 = 第 3 次就 400）。
+- **v11 相对 v9 的改动**（全部经 16 集实测，`sweep_v11/`）：
+  1. ⭐ **原生类别处理**（CatBoost `cat_features=` / LightGBM category dtype / XGBoost `enable_categorical`）
+     ——**CatBoost 单模 +0.00668，12 涨 1 跌，dev +0.0056 / holdout +0.0078**。这是缺陷修复：
+     把无序类别 ordinal 编码后喂 CatBoost，等于关掉了它赖以生存的 ordered target statistics。
+  2. **逐折 early stopping**（取自两份互不相关的公开 0.822 配方）：小样本集 +0.0007（4 涨 1 跌），
+     并让 sweep 快 6 倍（迭代数自己收敛）。
+  3. `stack_cv`（cross-fit 加权 rank 集成，Codex #1）：**全候选最高均值**，16 集里 6 集是最优候选。
+  4. `lda_copula`/`qda_copula`（Codex #4）：均值弱，但**恰是两个 500 行集的最优候选**。
+  5. 提交预算在两阶段间切分（见下方 e2e bug）；`min_frequency=2` 稀有 level 合并；logistic `C` 按 n 自适应。
+- **被实测否掉的（都是我的判断，不要再试）**：伪标签（6 个小集全负，均值 −0.0038）、
+  弱去相关成员 kNN（集成只在 2/16 给权重、无收益）、小样本 10 折（−0.0008，train_13 −0.0046 → 已回退 5 折）、
+  准类别数值列（全家只有 9 列 → 直接丢弃）。
+- **train_05 −0.0066 是已知且故意不修的**：early stopping 在 6 个小集里 4 个是正的（含两个 500 行集），
+  为一个数据集加 n 门槛＝拿真实效应换单集噪声，正是 v6 那个坑。
+
+### v9 已实施并上传（2026-08-03 20:40 UTC → public 0.818）
 
 - **离线定价（`scripts/compare_sweeps.py`，16 集零失败）**：v9 vs v8/v6 **private +0.00212，12 涨 4 跌，90% 区间 [+0.00093, +0.00334]**（区间不含 0）。
   拆项：**模型 +0.00198 / 策略 +0.00014**。最大赢家 train_16 +0.0097、train_13 +0.0054、train_07 +0.0046、train_02 +0.0043、train_08 +0.0042；输的 train_09 −0.0023、train_03 −0.0011。
