@@ -37,6 +37,49 @@ oracle == harness 默认——说明我们 7 个候选在 private 上好坏几�
 - `submissions/03_community_freeroll/` = Naji 0.824 模板原样物化（混合路线的对照锚点/保险，出处见 README）。
   官方 validator 两包均 PASS。
 
+## 2026-08-03（Claude 续 — e2e 抓 bug + cross-AI 想法生成 + v10 候选）
+
+**v9 上传后（20:37 UTC，`ref 55221167`），用用户 `.auth/deepseek` 的 key 跑了真 LLM e2e（train_09，20 分钟上限）。抓到一个离线永远看不出的致命 bug：**
+
+- **阶段一（baseline agent）4.57 分钟内把 30 次提交全部用光**，optimizer 阶段启动后读 `get_status`
+  发现 `submissions_remaining=0`，直接 "I am finished." → **整个创造力阶段被饿死**。
+  全程只花 $0.2488 / 435k tokens / 36 次 LLM 调用，20 分钟里用了 5 分钟。
+  修：system.md 给阶段一硬上限 15 次且须留一半；optimizer 开头先读 `submissions_remaining`，为 0 就直接停。
+- **顺带实证确认了 selection 机制**：日志里两个 `← auto-selected`（harness 按 public 自动挑），
+  最终 private = 两者中更好的那个（0.653369；本次最优 sub_28 = 0.654418 → 选择损失 0.001）。
+  并且 optimizer 中途那些更差的候选（0.632–0.648 vs 基线 0.653）**完全无害**，永远不会被选中
+  ——这就是 freeroll 安全的机制，与社区量化一致。
+- **data_analyst 子 agent 在 `cd /` + `find /` 扫全盘**（7-13 只把禁令写进了 system.md，漏了它自己的 prompt）。
+  修完重跑：直接上 pandas，26 秒内出 EDA。
+
+**cross-AI 想法生成（Codex `gpt-5.6-sol` / xhigh，隔离空目录，零预设）**：
+`docs/cross-ai-audits/2026-08-03-optimizer-playbook/`（prompt / claude-take / codex-report / SYNTHESIS）。
+⚠ 第一次跑被 MCP `HTTP 401` 打死（无产出），加 `-c mcp_servers={}` 重试成功。
+- **独立一致**：概率校准无用（AUC 只读序）、类别加权无用（50/50）、通用多项式展开失败、
+  全局 target encoding 是假增益（我们 7 月自己撞过）、多 seed/同族网格已榨干、PCA/autoencoder 无用、
+  hillclimb 需诚实 cross-fit 打分、ordinal 编码无序类别是错的。
+- **Codex 独有且被采纳**：筛选式代数特征语法（fold 内双向打分 + 阈值，我原本一句话否掉了交互特征）、
+  empirical-Bayes evidence 模型（残差 pair 编码）、Gaussian-copula LDA/QDA、重复行审计、
+  ⭐ **8+8 验证协议**（8 集定阈值、8 集原封不动验证——我们一直在 16 集上调，这正是 v6 离线 +0.0072
+  榜上 0.000 的成因）。
+- **Claude 独有**：只有能看代码的一侧找得到具体实例——`nan_native_preprocessor` 把类别列 ordinal 编码后
+  喂给 CatBoost/LGBM/XGB，等于关掉了 CatBoost 的 ordered target statistics。
+- **两个真分歧**（交给实测）：伪标签（我 +0.002~0.010 / 它 −0.001~−0.005）、弱去相关成员（我 +0~0.002 / 它「稀释排序」）。
+
+**已毙掉一条（2 分钟成本）**：重复行审计——16 集里 12 集精确重复为 0；train_06 有 1260 个测试行能匹配训练行，
+但同特征行的标签一致性只有 0.57（GBM 本来就能表示相同特征行）→ 无可利用信号。Codex 的 "usually zero" 成立。
+
+**v10 候选（全部实现，两个 sweep 变体在跑：native vs ordinal，其余相同）**：
+- `--native-categoricals`：CatBoost `cat_features=` / LightGBM `category` dtype / XGBoost `enable_categorical`；
+  level 集合取 train+test（无标签，非泄漏），缺失成为独立 level（CatBoost 不接受 cat 列 NaN）。
+- `stack_cv`：Codex #1 的 cross-fit 加权集成（权重网格 0.05–0.5、最多 4 个成员、增益门槛 0.0005，
+  每折重新拟合权重、只在留出折上读分）。
+- `lda_copula` / `qda_copula`：QuantileTransformer(normal) + LDA(lsqr, shrinkage=auto)，n/p≥30 时加 QDA。
+- 小样本自适应折数：n<3000 用 10 折（400→450 行/折，且十个测试模型）。
+- `--knn`（分歧 2 的裁决者）、`--pseudo-label`（分歧 1 的裁决者；⚠ 它的 CV 必然虚高——伪标签来自见过验证折的
+  模型，正是 Codex 警告的污染 → 只看 sweep 的 private）。
+- 新增 `scripts/compare_candidates.py`（逐候选 private 差 + dev/holdout 分栏）。
+
 ## 2026-07-15（Claude — v8 上传）
 
 - 配额重置，传 v8 加固版（`submissions/01_starter/`，gemini-3.5-flash）。**public = 0.816**（v6 0.817，差 0.001 在单数据集方差内，符合预期——加固不提 public，建模同 v6）。三次提交 v3/v6/v8 public 全 ≈0.817 → 再坐实天花板。private 上 v8 多一次带 floor-first 保底的采样（最稳健，赛末取最佳）。**方案到位收尾，押 private。**

@@ -19,3 +19,10 @@ training except at most one quick cross-validated logistic-regression sanity
 check; import only pandas, numpy, and scikit-learn. Do not generate final
 predictions. Use compact tables and finish with prioritized recommendations.
 
+The three files you need — `train.csv`, `test.csv`, `sample_submission.csv` —
+are in the current working directory. Never `cd` elsewhere and never search the
+filesystem for them: `find /`, `ls /`, and walking system paths cost minutes and
+find nothing. If a read fails, fix the filename, not the directory. Read CSVs
+with `pd.read_csv(path, engine="pyarrow")`; pandas segfaults with no traceback on
+some test files in this dataset family.
+

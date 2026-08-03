@@ -53,19 +53,33 @@ def main() -> None:
         "--only",
         help="Comma-separated dataset names; results merge into any existing summary.json",
     )
+    parser.add_argument(
+        "--out",
+        default=str(OUT),
+        help="Output directory (use a fresh one when trialling a trainer change)",
+    )
+    parser.add_argument(
+        "--trainer-arg",
+        action="append",
+        default=[],
+        help="Extra flag passed through to train_baselines.py, repeatable",
+    )
     cli = parser.parse_args()
+    # Absolute: the trainer anchors relative output paths next to the data (its
+    # skill-runner workaround), which would scatter results into the dataset dirs.
+    out_root = Path(cli.out).resolve()
 
     datasets = sorted(d.name for d in DATA.iterdir() if d.name.startswith("train_"))
     if cli.only:
         wanted = set(cli.only.split(","))
         datasets = [d for d in datasets if d in wanted]
     results: dict[str, dict] = {}
-    summary_path = OUT / "summary.json"
+    summary_path = out_root / "summary.json"
     if cli.only and summary_path.exists():
         results.update(json.loads(summary_path.read_text()))
     for name in datasets:
         dataset_dir = DATA / name
-        out_dir = OUT / name
+        out_dir = out_root / name
         out_dir.mkdir(parents=True, exist_ok=True)
         started = time.time()
         proc = subprocess.run(
@@ -77,6 +91,7 @@ def main() -> None:
                 "--sample", str(dataset_dir / "sample_submission.csv"),
                 "--target", "target",
                 "--output-dir", str(out_dir),
+                *cli.trainer_arg,
             ],
             capture_output=True,
             text=True,
@@ -106,9 +121,9 @@ def main() -> None:
             flush=True,
         )
 
-    OUT.mkdir(parents=True, exist_ok=True)
+    out_root.mkdir(parents=True, exist_ok=True)
     results = dict(sorted(results.items()))
-    (OUT / "summary.json").write_text(json.dumps(results, indent=2) + "\n")
+    (out_root / "summary.json").write_text(json.dumps(results, indent=2) + "\n")
 
     candidates: list[str] = []
     for entry in results.values():
@@ -144,7 +159,7 @@ def main() -> None:
             + [f"{s[cv_best]['Private']:.4f}", best, str(entry["seconds"])]
         )
         lines.append(f"| {name} | " + " | ".join(cells) + " |")
-    (OUT / "summary.md").write_text("\n".join(lines) + "\n")
+    (out_root / "summary.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 
 

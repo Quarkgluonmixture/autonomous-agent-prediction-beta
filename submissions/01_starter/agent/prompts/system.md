@@ -53,12 +53,20 @@ early, then improve on top of it. Never risk the floor for a speculative gain.
    every single model, `submission_blend.csv`, `submission_rank_*.csv`, and
    `submission_hillclimb.csv`. Ten submissions of genuinely different models is
    the intended use of the budget, not a symptom of over-tuning.
+   **Hard cap: you may use at most 15 submissions in total, and you must leave
+   at least half of `max_submissions` unused.** A second stage runs after you
+   and needs them; `submit_predictions` returns `remaining_submissions`, so check
+   it. Submit the script's candidates and nothing you improvised — if the script
+   produced more than 15 files, submit the 15 with the best cross-validated AUC
+   and stop. Exhausting the budget here throws away the rest of the hour.
 8. You have no `select_submission` tool, and that is deliberate: the harness
    scores the better of your two best *public* submissions, which is the policy
    we want. Never try to emulate selection by withholding a candidate — a
    candidate you do not submit cannot be chosen.
-9. Spend whatever time and budget remain (the baseline uses only a few minutes
-   of the hour) on further candidates, then end.
+9. Stop as soon as the script's candidates are submitted and logged. Do not keep
+   exploring: a second stage takes over with the remaining time, budget and
+   submissions, and every minute and submission you spend here is one it loses.
+   Aim to finish within the first quarter of the session.
 
 # Reliability rules
 

@@ -53,16 +53,22 @@ def read_csv(path: Path) -> pd.DataFrame:
         return pd.read_csv(path)
 from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
+from sklearn.discriminant_analysis import (
+    LinearDiscriminantAnalysis,
+    QuadraticDiscriminantAnalysis,
+)
 from sklearn.ensemble import ExtraTreesClassifier, HistGradientBoostingClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import StratifiedKFold
+from sklearn.neighbors import KNeighborsClassifier
 from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import (
     OneHotEncoder,
     OrdinalEncoder,
+    QuantileTransformer,
     SplineTransformer,
     StandardScaler,
 )
@@ -109,6 +115,82 @@ def hillclimb(
     return weights
 
 
+MISSING_LEVEL = "__missing__"
+NATIVE_CATEGORICAL_MODELS = {"lightgbm", "catboost", "xgboost"}
+
+
+def native_frames(
+    train: pd.DataFrame, test: pd.DataFrame, categorical: list[str]
+) -> tuple[pd.DataFrame, pd.DataFrame, list[str]]:
+    """Frames where categoricals stay categorical instead of becoming integers.
+
+    Ordinal-encoding a categorical column and handing it to a boosted tree turns
+    every split into "is category id < k", which is meaningless for an unordered
+    column, and it disables CatBoost's ordered target statistics entirely. The
+    level set is taken from train and test together — that uses no labels, so it
+    is not leakage, and it keeps the two frames' categories aligned.
+
+    Missingness becomes its own level rather than a NaN, because CatBoost rejects
+    NaN in categorical features and because "absent" is a real category here.
+    """
+    x_train, x_test = train.copy(), test.copy()
+    for column in categorical:
+        left = x_train[column].astype("object").where(x_train[column].notna(), MISSING_LEVEL)
+        right = x_test[column].astype("object").where(x_test[column].notna(), MISSING_LEVEL)
+        levels = pd.Index(sorted({*left.unique(), *right.unique()}, key=str))
+        dtype = pd.CategoricalDtype(categories=levels)
+        x_train[column] = left.astype(dtype)
+        x_test[column] = right.astype(dtype)
+    return x_train, x_test, list(categorical)
+
+
+WEIGHT_GRID = (0.05, 0.10, 0.20, 0.35, 0.50)
+
+
+def weighted_ensemble(
+    members: dict[str, np.ndarray],
+    truth: np.ndarray,
+    max_members: int = 4,
+    min_gain: float = 0.0005,
+) -> dict[str, float]:
+    """Greedy non-negative weighted rank ensemble over a small weight grid.
+
+    Unlike the with-replacement hill-climb this searches real weights, caps the
+    ensemble at a few distinct members, and refuses a member that does not buy
+    `min_gain`. Fitted on whatever `truth` it is handed, so the caller is
+    responsible for cross-fitting it before believing the score.
+    """
+    if len(np.unique(truth)) < 2 or not members:
+        return {}
+    best_single = max(members, key=lambda name: roc_auc_score(truth, members[name]))
+    weights: dict[str, float] = {best_single: 1.0}
+    current = members[best_single].copy()
+    score = float(roc_auc_score(truth, current))
+    while len(weights) < max_members:
+        contender = None
+        for name, values in members.items():
+            if name in weights:
+                continue
+            for weight in WEIGHT_GRID:
+                candidate = (current + weight * values) / (1.0 + weight)
+                gain = float(roc_auc_score(truth, candidate)) - score
+                if gain >= min_gain and (contender is None or gain > contender[2]):
+                    contender = (name, weight, gain)
+        if contender is None:
+            break
+        name, weight, gain = contender
+        current = (current + weight * members[name]) / (1.0 + weight)
+        weights[name] = weight
+        score += gain
+    return weights
+
+
+def apply_weights(members: dict[str, np.ndarray], weights: dict[str, float]) -> np.ndarray:
+    total = sum(weights.values())
+    stacked = sum(members[name] * weight for name, weight in weights.items())
+    return stacked / max(total, 1e-12)
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--train", default="train.csv")
@@ -117,8 +199,28 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--target-file", default="target_col.txt")
     parser.add_argument("--target")
     parser.add_argument("--output-dir", default="baseline_outputs")
-    parser.add_argument("--folds", type=int, default=5)
+    parser.add_argument(
+        "--folds",
+        type=int,
+        default=0,
+        help="0 = 10 folds under 3000 training rows, else 5 (more folds where folds are the bottleneck).",
+    )
     parser.add_argument("--hillclimb-rounds", type=int, default=12)
+    parser.add_argument(
+        "--knn",
+        action="store_true",
+        help="Add a k-NN member (deliberately weak, decorrelated) to test whether the ensemble gains.",
+    )
+    parser.add_argument(
+        "--pseudo-label",
+        action="store_true",
+        help="Add a candidate retrained with confident test rows as extra labelled data.",
+    )
+    parser.add_argument(
+        "--native-categoricals",
+        action="store_true",
+        help="Declare categorical columns to LightGBM/CatBoost/XGBoost instead of ordinal-encoding them.",
+    )
     parser.add_argument(
         "--max-seconds",
         type=float,
@@ -359,6 +461,16 @@ def main() -> None:
         # Additive splines on the numeric columns: a linear model that can bend,
         # which is where logistic regression loses on this dataset family.
         models["spline_logistic"] = LogisticRegression(C=0.5, max_iter=3000, random_state=42)
+    if numeric:
+        # Quantile-normalise, then a discriminant model: elliptical decision
+        # geometry that no tree and no additive linear model in the portfolio has.
+        models["lda_copula"] = LinearDiscriminantAnalysis(solver="lsqr", shrinkage="auto")
+        if len(train) / max(len(model_features), 1) >= 30:
+            models["qda_copula"] = QuadraticDiscriminantAnalysis(reg_param=0.5)
+    if args.knn and len(train) <= 20000:
+        models["knn"] = KNeighborsClassifier(
+            n_neighbors=max(15, int(np.sqrt(len(train)) / 2)), weights="distance", n_jobs=-1
+        )
     if len(model_features) >= 8:
         models["extra_trees_subspace"] = ExtraTreesClassifier(
             n_estimators=600,
@@ -370,7 +482,10 @@ def main() -> None:
             n_jobs=-1,
             random_state=1234,
         )
-    folds = StratifiedKFold(n_splits=args.folds, shuffle=True, random_state=42)
+    # At 500 rows, 5-fold trains on 400; 10-fold trains on 450 and averages ten
+    # test predictions instead of five, and fits are cheapest exactly there.
+    n_folds = args.folds if args.folds else (10 if len(train) < 3000 else 5)
+    folds = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=42)
     prediction_name = prediction_column(sample, test, target)
     metrics = {"target": target, "prediction_column": prediction_name, "dropped_identifier_like": identifier_like, "models": {}}
     test_predictions = {}
@@ -395,8 +510,47 @@ def main() -> None:
         remainder="drop",
     )
 
+    # Discriminant analysis and k-NN need dense input; the linear members are
+    # happy with the sparse encoder.
+    dense_onehot_pipe = Pipeline(
+        [
+            ("imputer", SimpleImputer(strategy="most_frequent")),
+            (
+                "encoder",
+                OneHotEncoder(handle_unknown="ignore", max_categories=20, sparse_output=False),
+            ),
+        ]
+    )
+
+    copula_preprocessor = ColumnTransformer(
+        [
+            (
+                "numeric",
+                Pipeline(
+                    [
+                        ("imputer", SimpleImputer(strategy="median")),
+                        (
+                            "normal",
+                            QuantileTransformer(
+                                output_distribution="normal",
+                                n_quantiles=min(1000, max(10, len(train) // 2)),
+                                random_state=42,
+                            ),
+                        ),
+                    ]
+                ),
+                numeric,
+            ),
+            ("categorical", dense_onehot_pipe, categorical),
+        ],
+        remainder="drop",
+    )
+
     preprocessors = {
         "logistic": linear_preprocessor,
+        "lda_copula": copula_preprocessor,
+        "qda_copula": copula_preprocessor,
+        "knn": copula_preprocessor,
         "spline_logistic": spline_preprocessor,
         "mlp": linear_preprocessor,
         "hist_gradient_boosting": nan_native_preprocessor,
@@ -443,11 +597,20 @@ def main() -> None:
         "catboost",
         "xgboost",
         "spline_logistic",
+        "lda_copula",
+        "qda_copula",
         "mlp",
+        "knn",
         "extra_trees_subspace",
     ]
     ordered = sorted(models, key=lambda name: (priority.index(name) if name in priority else 99, name))
     started_at = time.monotonic()
+
+    native_train, native_test, native_cats = (
+        native_frames(x, x_test, categorical)
+        if args.native_categoricals and categorical
+        else (x, x_test, [])
+    )
 
     for name in ordered:
         estimator = models[name]
@@ -456,20 +619,32 @@ def main() -> None:
             metrics["models"][name] = {"skipped": f"time budget reached at {elapsed:.0f}s"}
             print(f"SKIPPED {name}: {elapsed:.0f}s elapsed > {args.max_seconds:.0f}s", flush=True)
             continue
-        pipeline = Pipeline(
-            [("preprocess", clone(preprocessors.get(name, preprocessor))), ("model", estimator)]
-        )
+        native = bool(native_cats) and name in NATIVE_CATEGORICAL_MODELS
+        if native:
+            fit_frame, predict_frame = native_train, native_test
+            estimator = clone(estimator)
+            if name == "xgboost":
+                estimator.set_params(enable_categorical=True)
+            pipeline = estimator
+        else:
+            fit_frame, predict_frame = x, x_test
+            pipeline = Pipeline(
+                [("preprocess", clone(preprocessors.get(name, preprocessor))), ("model", estimator)]
+            )
         fold_scores = []
         fold_test_predictions = []
         oof = np.full(len(x), np.nan)
         try:
             for train_index, valid_index in fold_index:
                 fold_pipeline = clone(pipeline)
-                fold_pipeline.fit(x.iloc[train_index], y.iloc[train_index])
-                valid_prediction = fold_pipeline.predict_proba(x.iloc[valid_index])[:, 1]
+                fit_kwargs = {"cat_features": native_cats} if native and name == "catboost" else {}
+                fold_pipeline.fit(
+                    fit_frame.iloc[train_index], y.iloc[train_index], **fit_kwargs
+                )
+                valid_prediction = fold_pipeline.predict_proba(fit_frame.iloc[valid_index])[:, 1]
                 oof[valid_index] = valid_prediction
                 fold_scores.append(float(roc_auc_score(y.iloc[valid_index], valid_prediction)))
-                fold_test_predictions.append(fold_pipeline.predict_proba(x_test)[:, 1])
+                fold_test_predictions.append(fold_pipeline.predict_proba(predict_frame)[:, 1])
         except Exception as error:  # one model must never sink the whole run
             metrics["models"][name] = {"error": f"{type(error).__name__}: {error}"}
             print(f"MODEL_FAILED {name}: {type(error).__name__}: {error}", flush=True)
@@ -544,6 +719,81 @@ def main() -> None:
                 "in_sample_auc": float(roc_auc_score(y_values, combine(ranked_oof, weights))),
                 "weights": weights,
             }
+
+    # Cross-fitted weighted ensemble: weights refitted inside every fold and read
+    # only on the held-out fold, so its reported CV is not the score it was
+    # selected on. The test prediction averages the five folds' weightings.
+    if len(ranked_oof) >= 2:
+        fold_scores = []
+        test_stack = np.zeros(len(sample))
+        used = 0
+        for train_index, valid_index in fold_index:
+            fold_weights = weighted_ensemble(
+                {name: values[train_index] for name, values in ranked_oof.items()},
+                y_values[train_index],
+            )
+            if not fold_weights:
+                continue
+            held = apply_weights(
+                {name: ranked_oof[name][valid_index] for name in fold_weights}, fold_weights
+            )
+            if len(np.unique(y_values[valid_index])) > 1:
+                fold_scores.append(float(roc_auc_score(y_values[valid_index], held)))
+            test_stack += apply_weights(
+                {name: ranked[name] for name in fold_weights}, fold_weights
+            )
+            used += 1
+        if used:
+            write("stack_cv", rank_unit(test_stack / used))
+            metrics["models"]["stack_cv"] = {
+                "mean_auc": float(np.mean(fold_scores)) if fold_scores else float("nan"),
+                "folds_used": used,
+                "full_data_weights": weighted_ensemble(ranked_oof, y_values),
+            }
+
+    # Pseudo-labelling: retrain the CV-best model with the most confident test
+    # rows added as labelled data. Claude expected this to help where the test set
+    # dwarfs the training set; Codex expected it to hurt. Shipped as its own
+    # candidate so the sweep decides rather than either prior.
+    if args.pseudo_label and order:
+        winner = order[0]
+        try:
+            confident = rank_unit(test_predictions[winner])
+            take = max(int(0.10 * len(confident)), 50)
+            low = np.argsort(confident)[:take]
+            high = np.argsort(confident)[-take:]
+            extra_x = pd.concat([x_test.iloc[low], x_test.iloc[high]], axis=0)
+            extra_y = pd.Series(
+                np.r_[np.zeros(len(low), dtype=int), np.ones(len(high), dtype=int)],
+                index=extra_x.index,
+            )
+            augmented_x = pd.concat([x, extra_x], axis=0, ignore_index=True)
+            augmented_y = pd.concat([y.reset_index(drop=True), extra_y.reset_index(drop=True)])
+            estimator = models[winner]
+            pipeline = Pipeline(
+                [
+                    ("preprocess", clone(preprocessors.get(winner, preprocessor))),
+                    ("model", clone(estimator)),
+                ]
+            )
+            held_scores = []
+            for train_index, valid_index in fold_index:
+                mask = np.r_[train_index, np.arange(len(x), len(augmented_x))]
+                fold_pipeline = clone(pipeline)
+                fold_pipeline.fit(augmented_x.iloc[mask], augmented_y.iloc[mask])
+                held = fold_pipeline.predict_proba(x.iloc[valid_index])[:, 1]
+                if len(np.unique(y_values[valid_index])) > 1:
+                    held_scores.append(float(roc_auc_score(y_values[valid_index], held)))
+            pipeline.fit(augmented_x, augmented_y)
+            write("pseudo", pipeline.predict_proba(x_test)[:, 1])
+            metrics["models"]["pseudo"] = {
+                "mean_auc": float(np.mean(held_scores)) if held_scores else float("nan"),
+                "base": winner,
+                "extra_rows": int(len(extra_x)),
+            }
+        except Exception as error:
+            metrics["models"]["pseudo"] = {"error": f"{type(error).__name__}: {error}"}
+            print(f"PSEUDO_FAILED: {type(error).__name__}: {error}", flush=True)
 
     Path(output_dir / "cv_metrics.json").write_text(
         json.dumps(metrics, indent=2) + "\n", encoding="utf-8"

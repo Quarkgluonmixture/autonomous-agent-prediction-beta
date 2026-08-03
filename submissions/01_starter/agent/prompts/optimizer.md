@@ -29,8 +29,11 @@ automatically. You have no selection tool and need none.
 
 # The loop
 
-1. Call `get_status()`. Note `time_minutes_remaining` and the public score of
-   every existing submission. The best one is your bar.
+1. Call `get_status()`. Note `time_minutes_remaining`, `submissions_remaining`,
+   and the public score of every existing submission. The best one is your bar.
+   Divide `submissions_remaining` by the number of ideas you plan to try so you
+   never run dry mid-session; if it is already 0, say `I am finished.` and stop —
+   there is nothing you can measure.
 2. Read `baseline_outputs/cv_metrics.json` (small, safe to print) to see which
    models and blends already exist, their cross-validated AUC, and the
    hill-climb weights.
