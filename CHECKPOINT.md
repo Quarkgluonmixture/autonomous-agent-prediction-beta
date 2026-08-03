@@ -47,7 +47,48 @@ cd /Users/jamie/Documents/Promptfoo/autonomous-agent-prediction-beta
 - ⚠ **每日提交配额 ≈ 2**（推断）：当日 deepseek(ERROR)+gemini(0.817) 两次后，第 3 次 v4 上传 **400 Bad Request**（ERROR 也计数）。等 UTC 午夜重置再传。
 - **v6 已上传，public = 0.817**（= v3，public 天花板）。当前主力仍是 `submissions/01_starter/`（gemini-3.5-flash）。
 
-## 光标（下一步）—— C+ 轻量防御加固（用户选定 2026-07-14）
+## ⛔ 机制订正（2026-08-03，一手核实，推翻下方多条旧结论）
+
+**先读这一节再读别的。** 下面「Kaggle 榜单状态」和「历史光标」里若与本节冲突，本节为准。
+
+1. **public/private = 同一份 10,000 test 行对半分（各 5,000 行）**，`solution.csv` 的 `Usage` 列就是那个划分。
+   **不是**两个隐藏数据集、不是两个 session（旧 CHECKPOINT 的说法错了）。
+   → 含义：16 个可见集**可以离线精确模拟 public 尺子与 private 结果**（我们 sweep 已经在算这两列，只差把策略层套上去）。
+2. **private 分数 = 两个 selection 中更好的那个**（max，非平均）；`select_submission` **不调用**时 harness 自动填「public 最高的两个」。
+   ⚠ **我们 system.md 第 8 步「严格按 CV 选两个」= 社区在 16 集上实测的最差策略**（train_13 −0.0166），
+   而整个选择问题的 hindsight 上限只有 **+0.0005**。→ **删掉 select 逻辑**（或只传 1 个 id）。
+3. **本赛 public 是好尺子，可以放心追**：训练集 <5,000 行时 public 排序候选的 Spearman 0.949 vs CV 0.813（+0.0061）；
+   30 轮贪心追 public 的乐观偏差 +0.0021 ≈ 无反馈对照 +0.0023，而 private 真实收益 **+0.0136 vs +0.0060**。
+   → **2026-07-13 从 train_05 得出的「public 非验证集 / 提交 <10 次」纪律是把特例当通则**（train_05 恰是少数 CV 胜出的小样本集）。
+4. **`pd.read_csv` 在 `train_14/test.csv` 上 segfault**（pandas 2.3.3；C/python/chunked 全中，无 traceback，容器静默死）→ **必须 `engine="pyarrow"`**。私榜撞上就是 0 分。
+5. **信息源漏了 kernels**（7-14 只扫了 discussion 12 帖）：`.venv/bin/kaggle kernels list --competition autonomous-agent-prediction-beta --sort-by voteCount`。
+   已拉到 `references/community_notebooks/`（gitignore 之外别推 main）：
+   - `lb-0-822-easy-to-edit-agent-template` = 榜上 **106 队卡 0.822** 的那套：10 个顺序 sub-agent 确定性 portfolio
+     （quick/portfolio/zeroshot/**xgb**/small/**gam**/**random-subspace**/**neural**/**meta-stack**）+ **rank-blend** + **一次提交 8 个候选**让 best-public 挑。
+   - `lb-0-823-the-freeroll-gemini-pro-strategy` (标题已 0.824) = 上者 + 删 select + 第三阶段 gemini-3.1-pro 用掉剩余 48 分钟/$1.9 做 FE 循环。
+   - `your-agent-s-selection-policy-is-worth-0-0005-auc` = 上面 1/2/3 的量化来源（16 集 × 30 候选 × 三种分数）。
+
+### 榜单现状（2026-08-03 实拉）
+
+481 队（7-14 仅 120）。0.830 榜首 / 0.824–0.828 共 20 队 / **0.822 = 106 队** / 0.821 = 35 队 / **我们 0.817 = 246 名**。
+提交次数与分数单调正相关（1 次均值 0.795 → 3 次 0.808 → 5–10 次 0.817 → 10–20 次 0.821 → 20+ 次 0.823）。
+**我们总共只提交过 4 次（含 1 次 ERROR），最后一次 2026-07-15。** 8 月配额基本没动。
+
+### 用户选定路线（2026-08-03）= 混合
+
+自研 v9 按上述 1–4 改造 **+** 社区 0.824 模板原样跑一次作对照锚点/保险，两条腿都留着；公开 README 注明出处（Kaggle notebook 默认 Apache-2.0）。具体排期见 `TODO.md`。
+
+### v9 已实施并上传（2026-08-03 20:40 UTC，等分中）
+
+- **离线定价（`scripts/compare_sweeps.py`，16 集零失败）**：v9 vs v8/v6 **private +0.00212，12 涨 4 跌，90% 区间 [+0.00093, +0.00334]**（区间不含 0）。
+  拆项：**模型 +0.00198 / 策略 +0.00014**。最大赢家 train_16 +0.0097、train_13 +0.0054、train_07 +0.0046、train_02 +0.0043、train_08 +0.0042；输的 train_09 −0.0023、train_03 −0.0011。
+  16 个数据集里 12 个的最佳候选是新加的 `hillclimb` 或 `rank_*`。
+- **策略定价（`scripts/eval_policies.py`）**：在 v9 这个更宽的池上，旧的「CV-best + blend」比 harness 默认差 **−0.00051**（小样本子集 **−0.00139**）；harness 默认离 oracle 仅 0.00018。→ 删 `select_submission` 是对的，且池子越宽越重要。
+- **v9 = 两阶段**：`agents/baseline.yaml`（原 agent，floor-first + 提交全部候选）→ `agents/optimizer.yaml`（gemini-3.1-pro-preview + `prompts/optimizer.md`，用掉剩余 ~50min/$1.9，每轮一个 FE 想法→提交→按 public 留弃，<5min 才停）。
+- ⚠ **v9 没做过真 LLM e2e**（本机无 key）。缓解：validator dry-run PASS + floor-first 在阶段一不变 + 社区包证明 SequentialAgent 在 Kaggle 可用。最坏情况 ≈ v8 + 模型广度。**下次拿到 key 应先 e2e 一个数据集看 optimizer 阶段的真实行为。**
+- ⚠ **新踩的坑**：上传的 zip **必须叫 `submission.zip`**，否则 400 Bad Request（不创建提交、不计配额）；sub-agent yaml 的 `skills:`/`agent_tool.config_path` 不能带 `../`（从包根解析）。
+
+## 光标（历史）—— C+ 轻量防御加固（用户选定 2026-07-14）
 
 - **机制关键**：每次提交同时跑 public+private 两 session；private LB 每次提交都累积（对我们隐藏），最终按 private 最佳。42 名是 public（33 队挤 0.817），最终 private 会大洗牌，我们稳健方法有利。
 - **C+ 已实施**：system.md 加防御规则（floor-first 早提交保底 + fail-safe 段）防"0 提交"（官方头号失败）。validator PASS，e2e train_09 验证 floor-first 中。

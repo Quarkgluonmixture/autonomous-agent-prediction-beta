@@ -1,21 +1,10 @@
-name: robust_tabular_agent
-model: gemini-3.5-flash
-instruction: !include prompts/system.md
-tools:
-  - run_command
-  - write_file
-  - edit_file
-  - submit_predictions
-  - select_submission
-  - get_status
-  - agent_tool:
-      config_path: tools/data_analyst.yaml
-skills:
-  - skills/tabular-competition
-generate_content_config:
-  temperature: 0.15
-  max_output_tokens: 8192
-  thinking_config:
-    thinking_budget: 2048
-    include_thoughts: true
-
+# Two stages. The deterministic baseline stage banks a floor and submits every
+# candidate the bundled skill produces (a few minutes, cents of budget); the
+# optimizer stage then spends the remaining ~50 minutes and ~$1.9 — otherwise
+# idle — proposing, submitting and keeping feature ideas judged by the public
+# half of the test set.
+agent_class: SequentialAgent
+name: robust_tabular_pipeline
+sub_agents:
+  - config_path: agents/baseline.yaml
+  - config_path: agents/optimizer.yaml

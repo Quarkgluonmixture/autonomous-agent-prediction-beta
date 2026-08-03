@@ -1,0 +1,24 @@
+name: robust_tabular_agent
+model: gemini-3.5-flash
+instruction: !include ../prompts/system.md
+tools:
+  - run_command
+  - write_file
+  - edit_file
+  - submit_predictions
+  # select_submission deliberately omitted. The harness fills every unclaimed
+  # slot with the best *public* score, and public here is 5,000 rows of the same
+  # 10,000-row test set the private half comes from — a better ruler than our CV
+  # on small training sets. Claiming both slots by CV is the one policy measured
+  # to lose badly (-0.0166 on the 500-row visible set) for an upside of +0.0005.
+  - get_status
+  - agent_tool:
+      config_path: tools/data_analyst.yaml
+skills:
+  - skills/tabular-competition
+generate_content_config:
+  temperature: 0.15
+  max_output_tokens: 8192
+  thinking_config:
+    thinking_budget: 2048
+    include_thoughts: true

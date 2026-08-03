@@ -1,5 +1,42 @@
 # LOG（历史，只增不改）
 
+## 2026-08-03（Claude — 机制订正 + v9）
+
+**起因**：用户问"高分为什么那么高"。拉实时榜单发现 19 天里场面全变了：**481 队**（7-14 时 120），
+**106 队正好卡 0.822**，榜首 0.830，我们 0.817 = **246/481**（7-14 时是 35/120）。
+提交次数与分数单调正相关（1 次 0.795 → 20+ 次 0.823）；我们总共只提交过 4 次。
+
+**根因不是"我们方法不行"，是三条前提记错了**（`kaggle kernels list` 一直没扫过，社区公开 notebook 才是信息源）：
+
+1. **public/private = 同一份 10,000 test 行对半分（各 5,000）**，不是两个隐藏数据集/两个 session。
+   `solution.csv` 的 `Usage` 列就是它 → **策略问题可离线精确定价**。
+2. **private = 两个 selection 中更好的那个；不调 `select_submission` = harness 自动填 public 最高的两个。**
+   我们 system.md 第 8 步「严格按 CV 选两个」= 社区在 16 集上量化的**最差策略**（train_13 −0.0166，
+   而整个 selection 的 hindsight 上限只有 +0.0005）。
+3. **本赛 public 该追**：n_train < 5000 时 public 排序候选 Spearman 0.949 vs CV 0.813；30 轮贪心追 public
+   的乐观偏差 +0.0021 ≈ 无反馈对照 +0.0023，而 private 真实收益 **+0.0136 vs +0.0060**。
+   我们 7-13 从 train_05 得出的「public 非验证集/提交<10 次」纪律 = **把特例当通则**（train_05 恰是少数
+   CV 胜出的小样本集）。
+   来源：`references/community_notebooks/`（Georgy Mamarin 的 selection-policy 量化、Naji 的 0.822/0.824 模板）。
+
+**自查（`scripts/eval_policies.py`，新写）**：在**我们自己**的 v6 候选池上，selection 只值 −0.00014，
+oracle == harness 默认——说明我们 7 个候选在 private 上好坏几乎相同。**所以缺的不是策略，是候选广度**
+（与社区 §8 结论一致：selection is a rounding error, the model is not）。0.822 模板 = 10 个顺序 sub-agent
+的确定性 portfolio（含 XGB/GAM/random-subspace/neural/meta-stack）+ rank-blend + 提交 8 个候选。
+
+**v9 改动**（`submissions/01_starter/`）：
+- `train_baselines.py`：+XGBoost/MLP/spline-logistic/random-subspace ET（**换函数类**，不再加同族参数变体）；
+  新增 `rank_top2/rank_top3/rank_near_best`（rank 平均，AUC 只读序）+ `hillclimb`（OOF 上贪心加权集成，
+  权重用 fold 内 hillclimb 交叉验证给诚实 CV）；blend 的 CV 改 fold 平均以与单模型可比；
+  单模型失败不再拖垮整个脚本；**所有 CSV 读取走 `engine="pyarrow"`**（pandas 在 train_14/test.csv 上 segfault）。
+- `agent.yaml` 改两阶段 SequentialAgent：`agents/baseline.yaml`（原 agent，floor-first + 提交全部候选）
+  → `agents/optimizer.yaml`（gemini-3.1-pro-preview，`prompts/optimizer.md`，用掉剩余 ~50min/$1.9 做
+  FE 循环、每轮提交、按 public 收敛，<5min 才停）。**删掉 `select_submission` 工具**（含注释说明为何）。
+- `prompts/system.md`：step 7/8/9 改「提交每个候选、无 selection 工具」；public 规则按 n_train 分档改写；
+  fail-safe 段删「必须 select」、加 pyarrow 提示；证据段同步新模型族与三条实测警告。
+- `submissions/03_community_freeroll/` = Naji 0.824 模板原样物化（混合路线的对照锚点/保险，出处见 README）。
+  官方 validator 两包均 PASS。
+
 ## 2026-07-15（Claude — v8 上传）
 
 - 配额重置，传 v8 加固版（`submissions/01_starter/`，gemini-3.5-flash）。**public = 0.816**（v6 0.817，差 0.001 在单数据集方差内，符合预期——加固不提 public，建模同 v6）。三次提交 v3/v6/v8 public 全 ≈0.817 → 再坐实天花板。private 上 v8 多一次带 floor-first 保底的采样（最稳健，赛末取最佳）。**方案到位收尾，押 private。**

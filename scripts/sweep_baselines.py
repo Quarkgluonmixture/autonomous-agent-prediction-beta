@@ -93,10 +93,11 @@ def main() -> None:
             "blend_components": cv.get("blend_components"),
             "scores": {},
         }
-        for candidate in [*cv["models"], "blend"]:
-            entry["scores"][candidate] = score(
-                dataset_dir / "solution.csv", out_dir / f"submission_{candidate}.csv"
-            )
+        for candidate in cv["models"]:
+            prediction_path = out_dir / f"submission_{candidate}.csv"
+            if "error" in cv["models"][candidate] or not prediction_path.is_file():
+                continue
+            entry["scores"][candidate] = score(dataset_dir / "solution.csv", prediction_path)
         results[name] = entry
         best = max(entry["scores"], key=lambda c: entry["scores"][c]["Private"])
         print(
@@ -116,9 +117,9 @@ def main() -> None:
                 candidates.append(candidate)
 
     header = "| Dataset | " + " | ".join(
-        [f"{c} CV" for c in candidates if c != "blend"]
+        [f"{c} CV" for c in candidates]
         + [f"{c} Priv" for c in candidates]
-        + ["blend Pub", "Best", "Sec"]
+        + ["CV-best Priv", "Best", "Sec"]
     ) + " |"
     lines = [header, "|---|" + "---:|" * (header.count("|") - 2)]
     for name, entry in results.items():
@@ -126,11 +127,21 @@ def main() -> None:
             lines.append(f"| {name} | FAILED ({entry['seconds']}s) |")
             continue
         s = entry["scores"]
+        cv = entry["cv"]
+
+        def cell(candidate: str, field: str) -> str:
+            if field == "cv":
+                value = cv.get(candidate, {}).get("mean_auc")
+            else:
+                value = s.get(candidate, {}).get(field)
+            return f"{value:.4f}" if isinstance(value, float) and value == value else "—"
+
         best = max(s, key=lambda c: s[c]["Private"])
+        cv_best = max(s, key=lambda c: cv.get(c, {}).get("mean_auc", -1))
         cells = (
-            [f"{entry['cv'][c]['mean_auc']:.4f}" for c in candidates if c != "blend"]
-            + [f"{s[c]['Private']:.4f}" for c in candidates]
-            + [f"{s['blend']['Public']:.4f}", best, str(entry["seconds"])]
+            [cell(c, "cv") for c in candidates]
+            + [cell(c, "Private") for c in candidates]
+            + [f"{s[cv_best]['Private']:.4f}", best, str(entry["seconds"])]
         )
         lines.append(f"| {name} | " + " | ".join(cells) + " |")
     (OUT / "summary.md").write_text("\n".join(lines) + "\n")

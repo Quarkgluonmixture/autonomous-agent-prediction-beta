@@ -1,48 +1,73 @@
 #!/usr/bin/env python3
-"""Compare two sweep summary.json files and simulate the two-final selection policy."""
+"""Compare two sweeps and split the change into candidates vs selection policy.
+
+`--old-policy` is what the older pack's prompt prescribed (CV-best single plus
+the blend); `--new-policy` is what the harness does on its own when the agent
+never claims a slot (better of the two best public scores). Running both
+policies on both candidate pools separates "we built better candidates" from "we
+stopped overriding the harness".
+"""
 
 from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from eval_policies import bootstrap_sign, candidates, policies  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 
 
-def achieved(entry: dict) -> tuple[float, str]:
-    """Private AUC achieved by finals = {CV-best single, blend} (best of the two)."""
-    cv_best = max(entry["cv"], key=lambda m: entry["cv"][m]["mean_auc"])
-    score = max(entry["scores"][cv_best]["Private"], entry["scores"]["blend"]["Private"])
-    return score, cv_best
+def score(entry: dict, policy: str) -> float:
+    return policies(candidates(entry))[policy]
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--old", default="submissions/01_starter/output/sweep_v1/summary.json")
+    parser.add_argument("--old", default="submissions/01_starter/output/sweep_v6_backup/summary.json")
     parser.add_argument("--new", default="submissions/01_starter/output/sweep/summary.json")
+    parser.add_argument("--old-policy", default="ours(CV-best + blend)")
+    parser.add_argument("--new-policy", default="harness_default(pub top2)")
     args = parser.parse_args()
 
     old = json.loads((REPO / args.old).read_text())
     new = json.loads((REPO / args.new).read_text())
+    shared = [
+        name
+        for name in sorted(old)
+        if "error" not in old[name] and "error" not in new.get(name, {"error": 1})
+    ]
 
-    print(f"{'dataset':<10} {'v1_policy':>9} {'v2_policy':>9} {'delta':>8}  {'v2_oracle':>9} {'gap':>7}  v2_cv_best")
-    deltas, gaps = [], []
-    for name in sorted(old):
-        if "error" in old[name] or "error" in new.get(name, {"error": 1}):
-            print(f"{name:<10} ERROR")
-            continue
-        v1, _ = achieved(old[name])
-        v2, cv_best = achieved(new[name])
-        oracle = max(v["Private"] for v in new[name]["scores"].values())
-        deltas.append(v2 - v1)
-        gaps.append(oracle - v2)
-        print(
-            f"{name:<10} {v1:>9.4f} {v2:>9.4f} {v2 - v1:>+8.4f}  {oracle:>9.4f} {oracle - v2:>7.4f}  {cv_best}"
-        )
-    n = len(deltas)
-    print(f"\nmean policy delta v2-v1: {sum(deltas)/n:+.5f}   improved on {sum(d > 1e-6 for d in deltas)}/{n}, regressed on {sum(d < -1e-6 for d in deltas)}/{n}")
-    print(f"mean oracle gap (v2 policy vs v2 best candidate): {sum(gaps)/n:.5f}")
+    print(f"{'dataset':<10} {'old_pack':>9} {'new_pack':>9} {'total':>8} "
+          f"{'policy':>8} {'models':>8}  {'new_oracle':>10} {'gap':>7}  best_candidate")
+    columns: dict[str, list[float]] = {"total": [], "policy": [], "models": []}
+    for name in shared:
+        shipped_old = score(old[name], args.old_policy)
+        shipped_new = score(new[name], args.new_policy)
+        # Policy effect priced on the old pool, model effect on the new policy.
+        policy_only = score(old[name], args.new_policy) - shipped_old
+        model_only = shipped_new - score(old[name], args.new_policy)
+        pool = candidates(new[name])
+        best = max(pool, key=lambda c: pool[c]["private"])
+        oracle = pool[best]["private"]
+        columns["total"].append(shipped_new - shipped_old)
+        columns["policy"].append(policy_only)
+        columns["models"].append(model_only)
+        print(f"{name:<10} {shipped_old:>9.4f} {shipped_new:>9.4f} {shipped_new - shipped_old:>+8.4f} "
+              f"{policy_only:>+8.4f} {model_only:>+8.4f}  {oracle:>10.4f} "
+              f"{oracle - shipped_new:>7.4f}  {best}")
+
+    print(f"\nover {len(shared)} datasets:")
+    for label, values in columns.items():
+        array = np.array(values)
+        mean, low, high = bootstrap_sign(array)
+        print(f"  {label:<7} {mean:+.5f}  [90% {low:+.5f} .. {high:+.5f}]  "
+              f"{int((array > 1e-6).sum())}W/{int((array < -1e-6).sum())}L")
 
 
 if __name__ == "__main__":

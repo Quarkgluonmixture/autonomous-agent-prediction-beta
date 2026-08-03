@@ -12,3 +12,8 @@ submissions/*/output/*
 !submissions/*/output/.gitkeep
 artifacts/
 local_eval/
+
+# Third-party community notebooks, pulled with `kaggle kernels pull` for
+# reference. They belong to their authors and are a `kaggle kernels pull` away;
+# see LOG.md 2026-08-03 for which ones and what we took from them.
+references/community_notebooks/
