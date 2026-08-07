@@ -7,25 +7,36 @@ Docker sandbox where it has 60 minutes, a $2 LLM budget, and 30 submission calls
 to autonomously profile an unseen tabular dataset, train models, and select its
 two final submissions. It's scored on a hidden test split by ROC AUC.
 
-**Result:** public **~0.817** (modal band, ~top third of 130 teams); final
-ranking is by a *private* leaderboard announced after the 2026-08-06 deadline —
-see [Results](#results). What's more interesting than the score is *why* it
-plateaus — see [Findings](#findings).
+**Result:** **131 / 571** on the final private leaderboard (0.780; the best score
+in the competition was 0.783). What's more interesting than the rank is that the
+public leaderboard barely predicted the private one, and that our best private
+submission was the one we scored *lowest* on public — see
+[Results](#results) and the full post-mortem in
+[`docs/final-results.md`](docs/final-results.md).
 
 ## Results
 
-| Leaderboard | Score | Standing | Status |
-|---|---|---|---|
-| Public | 0.816–0.817 | modal band, ~top third of 130 teams | final |
-| **Private** (decides ranking) | _pending_ | _pending_ | announced after the 2026-08-06 deadline |
+| Leaderboard | Score | Rank |
+|---|---|---|
+| Public | 0.818 | 286 / 571 |
+| **Private** (decides ranking) | **0.780** | **131 / 571** |
 
-Final ranking is by the **private** leaderboard — a *different* hidden dataset
-from the public one — so the public standing above is not the final result. The
-public band is crowded with agents that converge to the same score; the bet here
-is that a robust, CV-validated, reliably-completing agent generalizes better to
-the unseen private dataset (see [Findings](#findings)).
+Three things the final standings showed, measured across all 571 teams rather
+than argued from theory ([`scripts/leaderboard_postmortem.py`](scripts/leaderboard_postmortem.py)):
 
-<!-- RESULTS PLACEHOLDER — update the private score + final rank here after the results drop (~2026-08-07) -->
+- **Public did not predict private.** Spearman(public, private) = 0.404 overall,
+  and **0.142** within the competitive band (public ≥ 0.80, n = 475). The teams
+  ranked 1st, 2nd and 3rd on public finished 361st, 424th and 337th.
+- **The private board is almost flat** — 0.777 to 0.783, with 241 teams tied at
+  0.780. One AUC thousandth is worth roughly a hundred places.
+- **Our best private submission was our worst public one.** The 2026-07-15
+  fail-safe hardening build scored 0.816 public (our lowest) and 0.782 private
+  (our highest — a tie for 2nd–27th overall). It was not among the two final
+  submissions, because no manual selection was made and Kaggle defaults to the
+  two best *public* scores.
+
+The reliability work paid and the leaderboard-chasing did not. That is the
+short version of [Findings](#findings).
 
 ## Approach
 
@@ -74,17 +85,30 @@ portfolios; the official demo already at ~0.81) points to **~0.817 being the
 public dataset's ceiling, not the agent's** — with a $2 budget and offline CPU,
 most reasonable tabular agents converge to the same place.
 
-The competition ranks on a *private* leaderboard drawn from a **different** hidden
-dataset. So the lever that matters is not squeezing the public score but
-**robustness and reliability that generalize to an unseen dataset**: fold-safe CV
-as the only oracle, ensemble diversity, and a guaranteed valid submission (the
-most common failure is an agent that burns its budget and submits nothing).
+That reading held up. Ranking is by a hidden *private* score, and when it was
+revealed the entire field sat inside 0.777–0.783 while public spread over 0.04 —
+public rank explained almost nothing (Spearman 0.142 among teams above 0.80).
+The lever that mattered was never squeezing the public score; it was
+**robustness and reliability**: fold-safe CV as the oracle, ensemble diversity,
+and a guaranteed valid submission. The single most common failure in this
+competition is an agent that burns its budget and submits nothing — the 205
+teams with one submission averaged 0.7609 private against a 0.780 median.
+
+The mistake worth recording is the opposite one. Late in the competition a
+community analysis showed that an agent should trust the *inner* public split
+when choosing among its own candidate submissions within a single run — a
+correct result about a different ruler that we extrapolated into chasing the
+*outer* Kaggle leaderboard across agent versions. Both are called "public". The
+two builds produced under that theory won on public and lost on private.
+Details, numbers and the reproduction commands are in
+[`docs/final-results.md`](docs/final-results.md).
 
 ## Layout
 
 ```text
 submissions/01_starter/agent/   # the submitted agent: agent.yaml, prompts/, skills/, tools/
 scripts/                        # local eval harness, baseline sweep, packaging, scoring
+docs/final-results.md           # final standings and the post-mortem
 docs/competition-notes.md       # task format, constraints, per-dataset analysis
 docs/cross-ai-audits/           # the cross-AI strategy synthesis
 LOG.md                          # dated engineering log of the iteration
