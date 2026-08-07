@@ -65,6 +65,23 @@ bucketed by submission count):
 The first three-to-five submissions buy real generalization. Everything past
 that buys public score only.
 
+## An open question about the mechanism
+
+Late in the competition we adopted the model that public and private are the two
+halves of one 10,000-row test split — which is verifiably true of the *inner*
+split the agent sees during a run (`solution.csv` carries the `Usage` column).
+The final standings do not fit that model at the leaderboard level:
+
+- Our five submissions show a public-minus-private gap of 0.037–0.039 every
+  time. Two random halves of one test set would not be offset that consistently.
+- Public spreads over ~0.04 across teams; private over ~0.006. Halves of one
+  split should show comparable dispersion.
+
+A private score averaged over several hidden datasets, or drawn from a different
+one, would explain both. We never confirmed which, and the distinction is not
+observable from a submission's score alone — recording it as an open question
+rather than a finding.
+
 ## What our own submissions scored
 
 | Version | Uploaded | Public | Private |

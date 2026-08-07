@@ -23,7 +23,12 @@
   1 次 priv 0.7609 → 2–3 次 0.7775 → 4–5 次 0.7791 → 6–10 次 0.7799 → 11–20 次 0.7799 → 21+ 次 0.7802。
   同一批桶的 public 却一路涨到 0.8240。→ **前 3–5 次提交买到的是真收益，之后买到的全是 public 分**。
   8-03 那条"提交次数与分数单调正相关"因此不假，但它量的是 public；private 上第 5 次以后≈零。
-- 收尾：main 分支 README 的 Results 占位补实，新增 `docs/final-results.md`（含复现命令）。
+- ⚠ **8-03 的"public/private = 同一份 test 对半分"解释不了榜面**（未确证，按开放问题记录）：
+  它对**内层**（agent 一次运行内、`solution.csv` 的 `Usage` 列）可验证为真，但我们 5 次提交的
+  public−private 差**稳定在 0.037–0.039**（随机对半不会这么齐），且全场 public 离散 ~0.04 而 private 只有 ~0.006。
+  更像外层 private 来自另一个/多个隐藏集或多集平均。→ **别再把内层机制直接套到外层。**
+- 收尾：main 分支 README 的 Results 占位补实，新增 `docs/final-results.md`（含复现命令）
+  与 `scripts/leaderboard_postmortem.py`；CHECKPOINT 改成结项快照，TODO 清空。
 
 ## 2026-08-05（Claude — v11 落榜、社区包 429、混合体）
 
